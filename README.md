@@ -1,86 +1,117 @@
 # Prática de inglês por conversa
 
-> O projeto será desenvolvido em um repositório público. O nome do produto está em aberto; `english-practice` é um slug descritivo provisório, sem valor de marca.
+> Protótipo open source em desenvolvimento. O nome do produto e a licença do repositório ainda estão em aberto.
 
-O projeto pretende ser um site open source para praticar inglês em conversas guiadas por um conceito gramatical, como *Past Perfect*. A pessoa escolhe o tema e o nível, conversa com um tutor de IA em inglês e recebe correções claras com explicações em português.
+Um site para praticar inglês em conversas curtas orientadas por um conceito gramatical, como Past Perfect. A pessoa escolhe o tema e o nível, conversa em inglês com um tutor de IA e recebe feedback claro em português brasileiro.
 
-## Estado atual
+## Estado do projeto
 
-Este repositório contém apenas a documentação inicial e o Git local. A aplicação ainda não foi implementada. O MVP planejado começa com conversa por texto; voz fica para uma fase posterior.
+O MVP oferece cadastro e login por e-mail e senha, seleção de tópico e nível, conversa por texto, correções e uma síntese ao encerrar. O tutor usa GPT-6 Luna pela API OpenAI. No serviço publicado, o responsável pelo deployment fornece a chave e assume o custo; quem pratica não precisa de chave própria.
 
-## O que queremos construir
+O catálogo inicial contém Past Perfect, Present Perfect e First Conditional, com níveis A2, B1, B2, C1 e C2. Voz, recuperação de senha, confirmação de e-mail e exclusão de conta ainda não estão implementadas.
 
-O objetivo é transformar um assunto gramatical em prática conversacional. Em vez de apresentar somente regras e exercícios de completar lacunas, o tutor mantém uma conversa curta que dá à pessoa oportunidades reais de usar a estrutura escolhida.
+## Produto e experiência
 
-### MVP planejado
+A proposta é transformar um ponto de gramática em uma prática conversacional. O tutor faz uma pergunta por vez, mantém a conversa em inglês e oferece correções concisas em pt-BR. Ele deve separar erros gramaticais de alternativas apenas mais naturais e preservar o sentido que a pessoa quis expressar.
 
-- Escolher um tópico de gramática, por exemplo *Past Perfect*.
-- Escolher o nível de inglês da conversa.
-- Conversar por texto, com uma pergunta do tutor por vez.
-- Receber correções quando houver um erro relevante, com explicação breve em português.
-- Ver uma síntese do que praticou ao encerrar a sessão.
+As conversas não são salvas pelo projeto. O histórico fica na memória da aba e é enviado ao servidor e à OpenAI para produzir o turno seguinte ou a síntese. Fechar a aba descarta o histórico do lado do projeto; a política de retenção da OpenAI continua aplicável aos dados enviados.
 
-O tutor deve manter a conversa fluindo, distinguir erro gramatical de uma alternativa apenas mais natural e priorizar o conceito selecionado. As correções não devem transformar cada resposta em uma aula longa.
+## Arquitetura
 
-### Exemplo ilustrativo
-
-**Tutor:** By the time you got to the station, what had happened?
-
-**Estudante:** The train left already.
-
-**Tutor:** More naturally: “The train had already left.” Use the Past Perfect for the earlier event. What had you done before leaving home?
-
-Esse exemplo ilustra o formato planejado; não é uma conversa real nem uma funcionalidade já implementada.
-
-## Arquitetura planejada
-
-O primeiro corte será um frontend estático em React, TypeScript e Vite, sem login, banco de dados ou backend próprio. A integração com o Gemini ficará isolada atrás de um adaptador para que a interface e as regras de tutoria não dependam diretamente do SDK do provedor.
-
-```mermaid
+~~~mermaid
 flowchart LR
-  U[Estudante] --> UI[Frontend React]
-  UI --> C[Configuração: tema e nível]
-  C --> T[Motor de tutoria e montagem de instruções]
-  T --> G[Gemini API]
-  T --> S[Estado da sessão no navegador]
-  S --> UI
-```
+  U[Estudante] --> UI[React no navegador]
+  UI -->|login e prática| API[API Express]
+  API --> PG[(PostgreSQL<br/>contas e hashes)]
+  API --> RD[(Redis<br/>sessões e limites)]
+  API -->|histórico da sessão| AI[OpenAI Responses API<br/>GPT-6 Luna]
+  AI --> API --> UI
+~~~
 
-Responsabilidades previstas:
+- **Interface:** React, TypeScript e Vite; escolha de tópico e nível, conversa, feedback e síntese.
+- **Autenticação:** conta individual por e-mail e senha. As senhas são armazenadas como hash Argon2id, nunca em texto puro. Não há organizações ou modelo multi-tenant.
+- **Banco de dados:** PostgreSQL guarda apenas o identificador, o e-mail normalizado, o hash de senha e a data de criação da conta. Migrações iniciais são aplicadas na inicialização do servidor.
+- **Sessões:** o Express usa cookie HttpOnly e SameSite=Lax; em produção, o cookie também é Secure. O identificador e os dados mínimos da sessão ficam no Redis por até sete dias.
+- **Limites de uso:** Redis compartilha contadores entre instâncias. Cadastro: 5 tentativas por hora e por IP; login: 10 tentativas a cada 15 minutos e por IP; tutoria: 25 chamadas a cada 15 minutos, tanto por IP quanto por conta. O limite de tutoria é configurável.
+- **Tutor:** a API valida o tópico, o nível e o histórico antes de chamar o provedor. A integração com OpenAI fica isolada no servidor e valida a resposta estruturada antes de enviá-la à interface.
+- **Histórico de prática:** fica somente na memória do navegador enquanto a aba está aberta. Não é armazenado no Postgres, no Redis, nem nos logs da aplicação.
 
-- **Interface:** seleção do tema e nível, conversa, correções e resumo.
-- **Catálogo didático:** tópicos gramaticais e instruções específicas para cada tópico.
-- **Motor de tutoria:** contexto da sessão, instruções por turno e validação da resposta do modelo.
-- **Adaptador Gemini:** chamadas ao modelo e conversão da resposta para o formato usado pela interface.
-- **Estado da sessão:** mensagens mantidas em memória durante a prática; sem conta ou sincronização no MVP.
+Os limites reduzem uso acidental e abuso simples; não formam um limite global de gastos nem impedem abuso distribuído. O responsável pelo serviço deve acompanhar o consumo no provedor.
 
-### Uso da chave Gemini
+## Contas e segurança
 
-O modelo inicial é *bring your own key* (BYOK): cada pessoa fornece sua própria chave do Gemini e usa sua própria cota. No MVP planejado, a chave fica somente em memória na aba e o navegador chama a API do Gemini diretamente. Ela não deve ser enviada a um servidor do projeto, salva em `localStorage`, colocada em URL ou escrita em logs.
+- Senhas têm entre 12 e 128 caracteres e são protegidas com Argon2id, configurado com 19 MiB de memória, duas iterações e paralelismo 1 — os parâmetros mínimos recomendados pelo [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+- Sessões são renovadas no login e no cadastro para reduzir risco de fixação de sessão.
+- A API exige origem confiável nas operações que alteram estado.
+- Redis é necessário para sessões e rate limits; PostgreSQL é necessário para contas.
+- Ainda não há confirmação de e-mail, recuperação de senha ou exclusão de conta. Se perder a senha, a pessoa não poderá recuperar o acesso por conta própria nesta versão.
+- Use um segredo de sessão aleatório com pelo menos 32 caracteres. Em produção, publique a aplicação em HTTPS e configure a origem pública e o proxy confiável de acordo com o seu provedor de hospedagem.
 
-Esse arranjo evita que o projeto mantenha uma chave compartilhada e pague pelo uso de todas as pessoas. Ele não torna a chave secreta contra o código JavaScript executado pela página: o próprio navegador precisa acessá-la para fazer a chamada. O Google recomenda manter chaves de aplicações no servidor; o BYOK direto no navegador é uma escolha de simplicidade e precisa ser explicada com clareza às pessoas usuárias. [Orientação do Google para aplicações Gemini](https://ai.google.dev/gemini-api/docs/aistudio-build-mode)
+A chave OpenAI é um segredo exclusivo do servidor, chamado OPENAI_API_KEY. Nunca a coloque no frontend, em uma variável VITE_, no Git ou em screenshots. A API do OpenAI é cobrada separadamente do plano ChatGPT. store: false evita manter estado de aplicação da resposta, mas não desativa todos os registros de monitoramento contra abuso. A OpenAI descreve controles e retenção na [documentação de dados da API](https://developers.openai.com/api/docs/guides/your-data).
 
-O histórico também não será persistido por padrão. Se salvamento local for considerado depois, será uma decisão separada e deverá ser opt-in.
+## Executar localmente
 
-### Voz em uma fase futura
+Requisitos: Node.js 22+, npm e Docker com Docker Compose.
 
-A etapa de voz poderá usar a Gemini Live API por WebSocket. Tokens efêmeros podem permitir que o navegador conecte sem receber a chave de longa duração; a emissão do token requer um backend. Para preservar o BYOK, essa etapa precisará definir se haverá um serviço de tokens, um helper auto-hospedado ou outro fluxo aprovado. A solução de voz ainda não faz parte deste repositório. [Gemini Live API](https://ai.google.dev/gemini-api/docs/live-api/get-started-websocket) · [Tokens efêmeros](https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens)
+1. Instale as dependências e crie o arquivo de ambiente local:
 
-## Escopo e etapas
+   ~~~powershell
+   npm install
+   Copy-Item .env.example .env
+   ~~~
 
-1. **Preparação:** repositório, documentação e decisões iniciais.
-2. **MVP de texto:** frontend, configuração da sessão, tutoria gramatical, BYOK e tratamento de erros.
-3. **Qualidade didática:** revisar a qualidade das correções e a continuidade da conversa em diferentes níveis.
-4. **Voz:** desenhar captura de áudio, conversação em tempo real, transcrição e autenticação efêmera.
+2. Inicie Postgres e Redis para desenvolvimento:
 
-Não estão no primeiro MVP: contas, sincronização entre dispositivos, armazenamento de conversas, pagamento, chave Gemini compartilhada pelo projeto ou conversa por voz.
+   ~~~powershell
+   docker compose up -d
+   ~~~
 
-## Como executar
+   As portas são vinculadas a 127.0.0.1. A senha definida no compose é apenas para desenvolvimento; não reutilize essa configuração em produção.
 
-A aplicação ainda não tem código ou dependências instaladas, então não há comandos de execução disponíveis. As instruções de instalação e desenvolvimento serão adicionadas junto com o scaffold do frontend.
+3. Gere um valor aleatório para SESSION_SECRET:
 
-## Contribuições e licença
+   ~~~powershell
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ~~~
 
-O repositório está sendo preparado para ser público. A licença open source ainda precisa ser escolhida e adicionada antes de declarar uma licença específica. Até essa decisão, não presuma que o código está licenciado para redistribuição ou uso em outros projetos.
+   Copie a saída para SESSION_SECRET no arquivo .env. Adicione uma chave em OPENAI_API_KEY se quiser testar as chamadas ao tutor. A chave precisa ter acesso à API e faturamento habilitado; um plano ChatGPT Plus, por si só, não inclui créditos de API.
 
-Ao contribuir, preserve a distinção entre funcionalidades implementadas e itens planejados. Não inclua chaves de API, conversas de pessoas usuárias ou dados pessoais em commits.
+4. Rode a aplicação:
+
+   ~~~powershell
+   npm run dev
+   ~~~
+
+   Abra o endereço Vite mostrado no terminal, normalmente http://localhost:5173. O comando inicia o servidor da API em http://localhost:8787. A aplicação cria as tabelas necessárias ao iniciar.
+
+Sem OPENAI_API_KEY, a tela de conta e a prática local continuam acessíveis, mas o servidor responde que o tutor está indisponível. O projeto ignora o arquivo .env pelo Git; nunca faça commit de chaves ou segredos.
+
+## Produção
+
+Configure no ambiente do servidor:
+
+- DATABASE_URL — conexão Postgres.
+- REDIS_URL — conexão Redis.
+- SESSION_SECRET — segredo aleatório com pelo menos 32 caracteres.
+- APP_ORIGIN — origem pública exata da aplicação, por exemplo https://practice.example.com.
+- OPENAI_API_KEY — chave com faturamento da API habilitado.
+- PORT — porta HTTP, se a hospedagem exigir.
+- TUTOR_RATE_LIMIT — chamadas do tutor permitidas por conta e por IP em 15 minutos.
+- TRUST_PROXY — configure somente conforme a topologia e as orientações do provedor.
+
+Compile e inicie:
+
+~~~bash
+npm run build
+npm start
+~~~
+
+O comando de produção força NODE_ENV=production, exige APP_ORIGIN e usa cookies Secure. Ao terminar TLS em um proxy, configure TRUST_PROXY conforme a hospedagem para que a aplicação reconheça a conexão HTTPS e o IP de origem. Não exponha diretamente a configuração local do compose.
+
+## Contribuições, nome e licença
+
+O repositório está sendo preparado para publicação. O nome do produto e a licença open source ainda não foram decididos; não presuma uma licença até que ela seja incluída. Preserve no README a distinção entre o que existe e o que está planejado. Não inclua chaves, senhas, dados pessoais ou conversas em commits.
+
+As decisões visuais estão em DESIGN.md e os tokens usados pelo Impeccable em .impeccable/design.json. Os arquivos de DM Sans em src/assets/fonts são distribuídos sob SIL Open Font License 1.1; consulte src/assets/fonts/OFL.txt. A licença da fonte não define a licença deste repositório.
+
+Use Conventional Commits em inglês e atualize a documentação quando o comportamento, a arquitetura ou os comandos mudarem.

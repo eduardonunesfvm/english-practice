@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T18:12:12Z",
+  "title": "Design System: English practice interface",
+  "extensions": {
+    "colorMeta": {
+      "conversation-green": {
+        "role": "primary",
+        "displayName": "Verde de conversa",
+        "canonical": "oklch(33.7% 0.047 188.7)",
+        "tonalRamp": [
+          "#020e0d",
+          "#0b2725",
+          "#19423f",
+          "#355e5a",
+          "#517b77",
+          "#6e9995",
+          "#a0c7c3",
+          "#e1f3f1"
+        ]
+      },
+      "resting-green": {
+        "role": "secondary",
+        "displayName": "Verde repousado",
+        "canonical": "oklch(44.4% 0.051 180.8)",
+        "tonalRamp": [
+          "#020e0c",
+          "#092722",
+          "#16433c",
+          "#335f57",
+          "#4f7c73",
+          "#6d9a91",
+          "#9ec8bf",
+          "#e1f3ef"
+        ]
+      },
+      "forest-ink": {
+        "role": "neutral",
+        "displayName": "Tinta de floresta",
+        "canonical": "oklch(33.5% 0.036 181.7)",
+        "tonalRamp": [
+          "#050d0c",
+          "#132622",
+          "#24413c",
+          "#3e5c57",
+          "#5a7973",
+          "#779791",
+          "#a7c5bf",
+          "#e5f2ef"
+        ]
+      },
+      "muted-forest": {
+        "role": "neutral",
+        "displayName": "Texto verde suave",
+        "canonical": "oklch(43.6% 0.042 175.2)",
+        "tonalRamp": [
+          "#040e0b",
+          "#112621",
+          "#214239",
+          "#3c5d54",
+          "#587a70",
+          "#75988e",
+          "#a5c6bc",
+          "#e4f2ee"
+        ]
+      },
+      "warm-ivory": {
+        "role": "neutral",
+        "displayName": "Marfim quente",
+        "canonical": "oklch(96.9% 0.038 89.1)",
+        "tonalRamp": [
+          "#0e0b04",
+          "#272112",
+          "#433a23",
+          "#5e543d",
+          "#7b7158",
+          "#998e75",
+          "#c7bda5",
+          "#f2eee3"
+        ]
+      },
+      "warm-surface": {
+        "role": "neutral",
+        "displayName": "Papel claro",
+        "canonical": "oklch(98.6% 0.014 84.6)",
+        "tonalRamp": [
+          "#0c0b08",
+          "#24211c",
+          "#3e3a32",
+          "#59554d",
+          "#757168",
+          "#938f86",
+          "#c2bdb5",
+          "#f0eeea"
+        ]
+      },
+      "mint-wash": {
+        "role": "secondary",
+        "displayName": "Lavagem de menta",
+        "canonical": "oklch(94.6% 0.021 143.2)",
+        "tonalRamp": [
+          "#090c09",
+          "#1d241d",
+          "#343e33",
+          "#4f594e",
+          "#6a756a",
+          "#889387",
+          "#b7c1b6",
+          "#ebf0eb"
+        ]
+      },
+      "sage-line": {
+        "role": "neutral",
+        "displayName": "Linha sálvia",
+        "canonical": "oklch(81.8% 0.029 147.0)",
+        "tonalRamp": [
+          "#080d08",
+          "#1b241c",
+          "#313f32",
+          "#4b5a4c",
+          "#677668",
+          "#849485",
+          "#b3c3b4",
+          "#eaf1ea"
+        ]
+      },
+      "turn-mint": {
+        "role": "accent",
+        "displayName": "Menta de seleção",
+        "canonical": "oklch(75.5% 0.103 171.9)",
+        "tonalRamp": [
+          "#000f0a",
+          "#00291f",
+          "#004636",
+          "#006550",
+          "#10856a",
+          "#3da388",
+          "#7ad2b7",
+          "#d4f8eb"
+        ]
+      },
+      "turn-gold": {
+        "role": "accent",
+        "displayName": "Dourado de turno",
+        "canonical": "oklch(80.2% 0.148 87.2)",
+        "tonalRamp": [
+          "#110a00",
+          "#2c2000",
+          "#4a3700",
+          "#6b5100",
+          "#8e6c00",
+          "#b28900",
+          "#e3b849",
+          "#ffedc4"
+        ]
+      },
+      "learner-coral": {
+        "role": "accent",
+        "displayName": "Coral de fala",
+        "canonical": "oklch(58.1% 0.168 34.9)",
+        "tonalRamp": [
+          "#1c0200",
+          "#420a00",
+          "#6c1600",
+          "#992400",
+          "#bf4121",
+          "#e26142",
+          "#ffa28a",
+          "#ffe9e3"
+        ]
+      },
+      "error-red": {
+        "role": "error",
+        "displayName": "Vermelho de erro",
+        "canonical": "oklch(48.0% 0.145 31.3)",
+        "tonalRamp": [
+          "#1e0100",
+          "#450400",
+          "#710b00",
+          "#952a1b",
+          "#b74a39",
+          "#d96956",
+          "#ffa190",
+          "#ffe9e4"
+        ]
+      },
+      "focus-teal": {
+        "role": "semantic",
+        "displayName": "Teal de foco",
+        "canonical": "oklch(49.2% 0.088 177.0)",
+        "tonalRamp": [
+          "#000f0b",
+          "#002921",
+          "#00453a",
+          "#006454",
+          "#298271",
+          "#4ba18e",
+          "#83cfbd",
+          "#d7f7ee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "DM Sans Display",
+        "purpose": "Empty-state and session-summary headings."
+      },
+      "headline": {
+        "displayName": "DM Sans Headline",
+        "purpose": "Setup and section headings."
+      },
+      "title": {
+        "displayName": "DM Sans Title",
+        "purpose": "Conversation and focus-panel titles."
+      },
+      "body": {
+        "displayName": "DM Sans Body",
+        "purpose": "Tutor, learner, and explanatory text."
+      },
+      "label": {
+        "displayName": "DM Sans Label",
+        "purpose": "Field labels and settings captions."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "180ms ease-out",
+        "purpose": "Primary and quiet control color changes."
+      },
+      {
+        "name": "turn-arrival",
+        "value": "320ms cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "A newly added conversation message enters once."
+      },
+      {
+        "name": "ring-arrival",
+        "value": "360ms cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "The active speaker marker settles into place."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms, 1 iteration",
+        "purpose": "The prefers-reduced-motion override."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide-layout",
+        "value": "1180px"
+      },
+      {
+        "name": "mobile-layout",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action for starting or closing a practice flow.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Começar prática</button>",
+      "css": ".ds-btn-primary { min-height: 46px; border: 1px solid var(--deep); border-radius: 8px; padding: 0 18px; color: var(--ground); background: var(--deep); font-family: \"DM Sans\", \"Segoe UI\", sans-serif; font-size: 14px; font-weight: 600; transition: background-color 180ms ease-out, border-color 180ms ease-out; } .ds-btn-primary:hover:not(:disabled) { border-color: #205d52; background: #205d52; } .ds-btn-primary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; } .ds-btn-primary:disabled { border-color: #729288; color: #ecf2e9; background: #56766d; }"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary action that keeps the primary turn visually dominant.",
+      "html": "<button class=\"ds-btn-quiet\" type=\"button\">Encerrar e ver síntese</button>",
+      "css": ".ds-btn-quiet { min-height: 40px; border: 1px solid #76928a; border-radius: 8px; padding: 0 12px; color: var(--deep); background: transparent; font-family: \"DM Sans\", \"Segoe UI\", sans-serif; font-size: 12px; font-weight: 600; transition: background-color 180ms ease-out; } .ds-btn-quiet:hover { background: #d9f0e6; } .ds-btn-quiet:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }"
+    },
+    {
+      "name": "Form Field",
+      "kind": "input",
+      "refersTo": "form-control",
+      "description": "Common topic, level, API-key, and reply controls.",
+      "html": "<label class=\"ds-field-label\" for=\"ds-field\">Conceito gramatical</label><select class=\"ds-field\" id=\"ds-field\"><option>Past Perfect</option></select>",
+      "css": ".ds-field-label { display: block; margin: 0 0 8px; color: var(--ink); font-family: \"DM Sans\", \"Segoe UI\", sans-serif; font-size: 13px; font-weight: 500; } .ds-field { width: 100%; min-width: 0; height: 46px; border: 1px solid #76928a; border-radius: 8px; padding: 0 12px; color: var(--ink); background: var(--surface); font-family: \"DM Sans\", \"Segoe UI\", sans-serif; font-size: 14px; } .ds-field:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }"
+    },
+    {
+      "name": "Session Status",
+      "kind": "chip",
+      "refersTo": "status-chip",
+      "description": "Shows whether a practice is ready or active.",
+      "html": "<span class=\"ds-status\">Pronta para começar</span>",
+      "css": ".ds-status { display: inline-block; border: 1px solid #97b3a5; padding: 7px 10px; color: var(--deep); background: #e1f1e6; font-family: \"DM Sans\", \"Segoe UI\", sans-serif; font-size: 12px; line-height: 1.2; } .ds-status--active { border-color: var(--deep); color: var(--ground); background: var(--deep); }"
+    },
+    {
+      "name": "Turn Marker",
+      "kind": "custom",
+      "refersTo": "turn-indicator",
+      "description": "Circular marker for the speaker who currently has the floor.",
+      "html": "<div class=\"ds-turn-marker\" role=\"img\" aria-label=\"Vez ativa\"><span></span></div>",
+      "css": ".ds-turn-marker { width: 58px; height: 58px; display: grid; place-items: center; border: 2px solid var(--deep); border-radius: 50%; } .ds-turn-marker > span { width: 12px; height: 12px; border-radius: 50%; background: var(--gold); }"
+    },
+    {
+      "name": "Grammar Objective",
+      "kind": "custom",
+      "refersTo": "objective-panel",
+      "description": "Keeps the selected grammar target and pattern beside the conversation.",
+      "html": "<aside class=\"ds-objective\"><h3>Past Perfect</h3><p>Use to speak about an earlier event in the past.</p><strong>had + past participle</strong></aside>",
+      "css": ".ds-objective { padding: 30px 25px; color: var(--ink); background: var(--surface-soft); font-family: \"DM Sans\", \"Segoe UI\", sans-serif; } .ds-objective h3 { margin: 0 0 13px; color: var(--deep); font-size: 23px; font-weight: 600; line-height: 1.25; } .ds-objective p { margin: 0 0 25px; color: var(--muted); font-size: 14px; line-height: 1.6; } .ds-objective strong { display: block; border-top: 1px solid #9db4a7; border-bottom: 1px solid #9db4a7; padding: 15px 0; color: var(--deep); font-size: 16px; }"
+    },
+    {
+      "name": "Conversation Message",
+      "kind": "custom",
+      "refersTo": "message-bubble",
+      "description": "A single tutor or learner turn in the conversation.",
+      "html": "<article class=\"ds-message\"><p class=\"ds-speaker\">Tutor de inglês</p><p class=\"ds-copy\">Uma mensagem do tutor</p></article>",
+      "css": ".ds-message { max-width: 620px; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; color: var(--ink); background: var(--surface); font-family: \"DM Sans\", \"Segoe UI\", sans-serif; } .ds-speaker { margin: 0 0 12px; color: var(--deep-soft); font-size: 12px; font-weight: 600; } .ds-copy { margin: 0; font-size: 15px; line-height: 1.65; } .ds-message--learner { background: var(--surface-soft); }"
+    },
+    {
+      "name": "Correction Note",
+      "kind": "card",
+      "refersTo": "correction-note",
+      "description": "Pairs the learner's original words with a short correction.",
+      "html": "<section class=\"ds-correction\"><h4>Ajuste gramatical</h4><p><span>Você escreveu</span><q>Trecho original</q></p><p><span>Sugestão</span><q>Trecho corrigido</q></p><p class=\"ds-explanation\">Explicação breve em português.</p></section>",
+      "css": ".ds-correction { border: 1px solid #9fb9a7; border-radius: 10px; padding: 14px; color: var(--ink); background: var(--surface-soft); font-family: \"DM Sans\", \"Segoe UI\", sans-serif; } .ds-correction h4 { margin: 0 0 12px; color: var(--deep); font-size: 13px; font-weight: 700; } .ds-correction p { display: grid; gap: 3px; margin: 0 0 9px; } .ds-correction span { color: var(--muted); font-size: 12px; } .ds-correction q { color: var(--ink); font-size: 14px; line-height: 1.45; } .ds-correction .ds-explanation { display: block; margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Clube de Conversação",
+    "overview": "The selected direction presents English practice as a low-pressure written exchange guided by turns. The grammar objective stays visible beside the conversation, so the session feels focused without turning into a generic chat or a rule sheet.\n\nThe club reference lives in the circular turn marker and the clear handoff between learner and tutor. The interface does not imply that a human teacher is present, and the working label “English practice” is not a final product name.",
+    "keyCharacteristics": [
+      "Warm ivory work surface with a deep green shell.",
+      "Mint separates selected or explanatory areas; gold marks the active turn.",
+      "A circular marker follows the floor between the learner’s composer and the tutor’s thinking state.",
+      "Common browser controls remain plain, readable, and keyboard accessible."
+    ],
+    "rules": [
+      {
+        "name": "The Single Floor Marker Rule",
+        "body": "Show the gold turn marker only for the current floor; keep learner and tutor labels distinct.",
+        "section": "colors"
+      },
+      {
+        "name": "The Named Label Rule",
+        "body": "Treat “English practice” as a provisional interface label, not as the product’s final name.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do keep the selected grammar concept visible while the person practices.",
+      "Do show the gold turn marker only for the current floor; keep the learner and tutor labels distinct.",
+      "Do keep the mobile order as setup, objective, conversation, with the start control beside setup.",
+      "Do tell people that page code can access their BYOK key and that the app does not save it or the conversation."
+    ],
+    "donts": [
+      "Don't add avatars, rankings, or signals that suggest a live human teacher; the chosen direction is turn-based and written.",
+      "Don't treat “English practice” as a decided product name.",
+      "Don't present voice practice, accounts, persistence, or a shared project key as implemented features."
+    ]
+  }
+}

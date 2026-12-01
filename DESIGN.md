@@ -168,7 +168,7 @@ The palette keeps conversation areas quiet and gives each accent one clear job.
 
 ## Layout
 
-At wide desktop sizes, a 78px rail sits beside a 315px setup panel, a flexible conversation workspace, and a 300px grammar-focus panel. At 1180px and below, the focus panel spans a row beneath setup and conversation. At 720px and below, the order becomes top bar, setup, focus, then conversation; the start control sits with setup so the first task remains reachable. Starting on a narrow screen moves the viewport to the conversation. The conversation area also scrolls to keep the newest turn visible.
+At wide desktop sizes, a 64px rail sits beside a 258px conversation-history panel, a flexible conversation workspace, and a 270px grammar-focus panel. Theme and level selection live in the focus panel before a practice starts. At 1180px and below, the focus panel spans a row beneath the history and conversation columns. At 720px and below, the order becomes top bar, practice setup or objective, then conversation; history opens as a dismissible side drawer, and the start control stays with setup. Starting on a narrow screen moves the viewport to the conversation. The conversation area also scrolls to keep the newest turn visible.
 
 The signed-out state is a separate entry screen, not another chat column. It pairs a concise explanation of the practice with a compact sign-in or registration card; on narrow screens these stack in reading order. Account mode switches use ordinary buttons with pressed state, and errors appear beside the form as live feedback. Registration tells people that e-mail confirmation and password recovery are not available yet.
 
@@ -204,10 +204,11 @@ The objective panel uses the mint wash without a surrounding card border or shad
 ### Do:
 - **Do** keep the selected grammar concept visible while the person practices.
 - **Do** show the gold turn marker only for the current floor; keep the learner and tutor labels distinct.
-- **Do** keep the mobile order as setup, objective, conversation, with the start control beside setup.
-- **Do** explain that conversation messages pass through the project service and OpenAI, that the project does not save chat history, and that provider data policies still apply.
+- **Do** keep the selected grammar concept visible while practicing and show the saved history beside the conversation on wide screens.
+- **Do** keep the mobile order as setup or objective followed by the conversation; history opens in a keyboard-dismissible drawer.
+- **Do** explain that conversations remain saved in the account until deleted, that requested content passes through the project service and OpenAI, and that provider data policies still apply.
 
 ### Don't:
 - **Don't** add avatars, rankings, or signals that suggest a live human teacher; the chosen direction is turn-based and written.
 - **Don't** treat “English practice” as a decided product name.
-- **Don't** present voice practice, accounts, or conversation persistence as implemented features.
+- **Don't** present voice practice as implemented; written history and individual accounts are implemented.

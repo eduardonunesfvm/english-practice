@@ -15,9 +15,9 @@ related_targets: []
 
 **OWN-WORLD:** A direção Clube de Conversação usa verde profundo no shell, menta para seleção, amarelo para o turno ativo e fundo marfim. Tipografia de interface simples mantém controles comuns. Um marcador circular acompanha quem está com a vez; não há avatares, ranking ou sinais de encontro com uma pessoa real.
 
-**STORY:** A pessoa escolhe tópico e nível, informa sua própria chave Gemini e inicia a prática. O tutor pergunta em inglês, responde ao que foi escrito, corrige erros relevantes em português brasileiro e mantém uma única pergunta em aberto. Ao encerrar, a pessoa vê uma síntese curta.
+**STORY:** A pessoa escolhe tópico e nível; o serviço do projeto usa sua chave OpenAI de backend, sem exigir chave de quem pratica. Conversas, correções, sínteses e traduções ficam salvas na conta até serem apagadas. O tutor pergunta em inglês, corrige com concisão em pt-BR e classifica desvios na mesma chamada; após dois desvios seguidos, pausa aquela prática. Traduções de mensagens e trechos elegíveis ficam junto ao chat.
 
-**FIRST VIEWPORT:** Em 1440 × 900, uma rail estreita fica à esquerda, seguida pelo painel de configuração; a conversa ocupa o centro e o foco gramatical fica no painel direito. O estado inicial é vazio de forma honesta, identifica o Past Perfect e oferece “Começar prática” no centro; a ação fica indisponível até a chave ser preenchida. Em telas estreitas, configuração e objetivo antecedem a conversa sem rolagem horizontal.
+**FIRST VIEWPORT:** Em telas largas, uma rail estreita fica à esquerda, seguida pelo histórico de conversas, pela área central e pelo painel de tema e nível. O estado inicial explica a próxima ação sem fabricar histórico. Em telas estreitas, o painel de configuração e objetivo antecede a conversa; o histórico abre em um drawer acessível, sem rolagem horizontal.
 
 **FORM:** Clube de Conversação, escolhido como Impeccable’s Pick, posição 1 na lista de sete direções fundamentadas. Referência do sorteio: `seed:b7e221ba693f03a3`.
 

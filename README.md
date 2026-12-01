@@ -6,7 +6,7 @@ Um site para praticar inglês em conversas curtas orientadas por um conceito gra
 
 ## Estado do projeto
 
-O MVP oferece cadastro e login por e-mail e senha, seleção de tópico e nível, conversa por texto, correções e uma síntese ao encerrar. O tutor usa GPT-6 Luna pela API OpenAI. No serviço publicado, o responsável pelo deployment fornece a chave e assume o custo; quem pratica não precisa de chave própria.
+O MVP oferece cadastro e login por e-mail e senha, seleção de tópico e nível, conversas por texto salvas na conta, correções, traduções contextuais e sínteses. O tutor usa GPT-6 Luna pela API OpenAI. No serviço publicado, o responsável pelo deployment fornece a chave e assume o custo; quem pratica não precisa de chave própria.
 
 O catálogo oferece 28 conceitos gramaticais, de tempos verbais e condicionais a modais, comparativos, voz passiva, discurso indireto e orações relativas. A pessoa também escolhe entre os níveis A1, A2, B1, B2, C1 e C2. Voz, confirmação de e-mail, recuperação de senha e exclusão de conta ainda não existem.
 
@@ -14,7 +14,7 @@ O catálogo oferece 28 conceitos gramaticais, de tempos verbais e condicionais a
 
 A proposta é transformar um ponto de gramática em uma prática conversacional. O tutor faz uma pergunta por vez, mantém a conversa em inglês e oferece correções concisas em pt-BR. Ele deve separar erros gramaticais de alternativas apenas mais naturais e preservar o sentido que a pessoa quis expressar.
 
-As conversas não são salvas pelo projeto. O histórico fica na memória da aba e é enviado ao servidor e à OpenAI para produzir o turno seguinte ou a síntese. Fechar a aba descarta o histórico do lado do projeto; a política de retenção da OpenAI continua aplicável aos dados enviados.
+Cada conversa, mensagem, correção, síntese e tradução fica vinculada à conta no PostgreSQL até que a pessoa exclua a conversa. A aplicação envia à OpenAI o contexto necessário para responder, sintetizar ou traduzir. As chamadas usam `store: false`, mas isso não elimina as políticas de tratamento e monitoramento de dados do provedor. A exclusão remove os registros ativos associados em cascata; a retenção de backups segue a configuração do serviço de hospedagem.
 
 ## Arquitetura
 
@@ -22,28 +22,29 @@ As conversas não são salvas pelo projeto. O histórico fica na memória da aba
 flowchart LR
   U[Estudante] --> UI[React no navegador]
   UI -->|login e prática| API[API Express]
-  API --> PG[(PostgreSQL<br/>contas e hashes)]
+  API --> PG[(PostgreSQL<br/>contas e conversas)]
   API --> RD[(Redis<br/>sessões e limites)]
-  API -->|histórico da sessão| AI[OpenAI Responses API<br/>GPT-6 Luna]
+  API -->|contexto necessário| AI[OpenAI Responses API<br/>GPT-6 Luna]
   AI --> API --> UI
 ~~~
 
 - **Interface:** React, TypeScript e Vite; escolha de tópico e nível, conversa, feedback e síntese.
 - **Autenticação:** conta individual por e-mail e senha. O cadastro exige senha de 12 a 128 caracteres, com uma letra maiúscula e um caractere especial; a validação acontece na interface e no servidor. As senhas são armazenadas como hash Argon2id, nunca em texto puro. Não há organizações ou modelo multi-tenant.
-- **Banco de dados:** PostgreSQL guarda apenas o identificador, o e-mail normalizado, o hash de senha e a data de criação da conta. Migrações iniciais são aplicadas na inicialização do servidor.
+- **Banco de dados:** PostgreSQL guarda contas e conversas. Cada conversa pertence a uma conta e contém tema, nível, título, estado, mensagens estruturadas, síntese e traduções. Excluir uma conversa apaga mensagens e traduções associadas em cascata. As migrações `001_users`, `002_conversations` e `003_translation_cache_hash` são aplicadas na inicialização do servidor.
 - **Sessões:** o Express usa cookie HttpOnly e SameSite=Lax; em produção, o cookie também é Secure. O identificador e os dados mínimos da sessão ficam no Redis por até sete dias.
-- **Limites de uso:** Redis compartilha contadores entre instâncias. Cadastro: 5 tentativas por hora e por IP; login: 10 tentativas a cada 15 minutos e por IP; tutoria: 25 chamadas a cada 15 minutos, tanto por IP quanto por conta. O limite de tutoria é configurável.
-- **Tutor:** a API valida o tópico, o nível e o histórico antes de chamar o provedor. A integração com OpenAI fica isolada no servidor e valida a resposta estruturada antes de enviá-la à interface.
-- **Histórico de prática:** fica somente na memória do navegador enquanto a aba está aberta. Não é armazenado no Postgres, no Redis, nem nos logs da aplicação.
+- **Limites de uso:** Redis compartilha contadores entre instâncias. Cadastro: 5 tentativas por hora e por IP; login: 10 tentativas a cada 15 minutos e por IP; chamadas de tutoria, síntese e tradução: 25 a cada 15 minutos, tanto por IP quanto por conta. O limite de tutoria é configurável e é compartilhado entre conversas.
+- **Tutor e filtro de escopo:** a API valida tema, nível, tamanho e ordem dos turnos carregados do banco. Cada prática aceita até 31 mensagens, com até 2.000 caracteres por resposta. O Luna classifica se a resposta está relacionada à prática na mesma chamada de tutoria. O servidor substitui uma resposta fora de escopo por um redirecionamento fixo e pausa aquela conversa após dois desvios consecutivos.
+- **Tradução contextual:** a pessoa solicita a tradução de uma mensagem da conversa ou seleciona até 500 caracteres de uma mensagem elegível. O servidor confirma a propriedade e o trecho exato antes de chamar o provedor; traduções repetidas idênticas são reutilizadas. Texto colado fora da conversa não é aceito.
+- **Privacidade e logs:** mensagens e traduções ficam no PostgreSQL, nunca no Redis ou nos logs da aplicação. O servidor envia à OpenAI somente o contexto delimitado necessário à chamada solicitada, usando `store: false`. As políticas de dados do provedor continuam aplicáveis.
 
-Os limites reduzem uso acidental e abuso simples; não formam um limite global de gastos nem impedem abuso distribuído. O responsável pelo serviço deve acompanhar o consumo no provedor.
+Os limites reduzem uso acidental e abuso simples; não formam um limite global de gastos nem impedem abuso distribuído. Os dois primeiros desvios ainda exigem uma chamada de classificação e podem gerar custo. Criar novos chats não zera os limites compartilhados por IP e conta. O responsável pelo serviço deve acompanhar o consumo e configurar limites de faturamento no provedor.
 
 ## Contas e segurança
 
 - Senhas têm entre 12 e 128 caracteres e são protegidas com Argon2id, configurado com 19 MiB de memória, duas iterações e paralelismo 1 — os parâmetros mínimos recomendados pelo [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 - Sessões são renovadas no login e no cadastro para reduzir risco de fixação de sessão.
 - A API exige origem confiável nas operações que alteram estado.
-- Redis é necessário para sessões e rate limits; PostgreSQL é necessário para contas.
+- Redis é necessário para sessões e rate limits; PostgreSQL é necessário para contas e histórico de conversas.
 - Ainda não há confirmação de e-mail, recuperação de senha ou exclusão de conta. Se perder a senha, a pessoa não poderá recuperar o acesso por conta própria nesta versão.
 - Use um segredo de sessão aleatório com pelo menos 32 caracteres. Em produção, publique a aplicação em HTTPS e configure a origem pública e o proxy confiável de acordo com o seu provedor de hospedagem.
 
@@ -85,6 +86,8 @@ Requisitos: Node.js 22+, npm e Docker com Docker Compose.
    Abra o endereço Vite mostrado no terminal, normalmente http://localhost:5173. O comando inicia o servidor da API em http://localhost:8787. A aplicação cria as tabelas necessárias ao iniciar.
 
 Sem OPENAI_API_KEY, a tela de conta e a prática local continuam acessíveis, mas o servidor responde que o tutor está indisponível. O projeto ignora o arquivo .env pelo Git; nunca faça commit de chaves ou segredos.
+
+As migrações são aditivas e rodam em uma transação na inicialização. Em rollback de aplicação, mantenha as tabelas e os dados de conversas; uma versão anterior pode continuar servindo login, mas não oferece o histórico. Não remova tabelas como parte de rollback. A migração de hash de traduções é sequencial e preenche registros já existentes antes de trocar a chave de cache.
 
 ## Produção
 

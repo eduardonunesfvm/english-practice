@@ -24,7 +24,7 @@ O tutor faz uma pergunta por vez, mantém a conversa em inglês e oferece corre�
 
 ## Operating Context
 
-O MVP inclui cadastro e login individuais, conversa por texto e síntese ao encerrar. A pessoa usa uma conta comum de e-mail e senha; não há organizações ou tenants. O PostgreSQL guarda os dados mínimos da conta. O Redis mantém sessão autenticada e rate limits compartilhados. O modelo é GPT-6 Luna pela API OpenAI, cujo custo fica com quem opera o deployment.
+O MVP inclui cadastro e login individuais, conversa por texto, histórico persistente, tradução contextual, filtro de escopo e síntese. A pessoa usa uma conta comum de e-mail e senha; não há organizações ou tenants. O PostgreSQL guarda a conta e as conversas; o Redis mantém sessão autenticada e rate limits compartilhados. O modelo é GPT-6 Luna pela API OpenAI, cujo custo fica com quem opera o deployment.
 
 ## Capabilities and Constraints
 
@@ -35,10 +35,12 @@ O MVP inclui cadastro e login individuais, conversa por texto e síntese ao ence
 - Contas individuais usam senha de 12 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial; a senha é armazenada como hash Argon2id.
 - Sessões autenticadas usam cookie HttpOnly, SameSite=Lax, Secure em produção e Redis com duração máxima de sete dias.
 - As rotas de tutoria exigem uma sessão autenticada.
-- O PostgreSQL armazena identificador, e-mail normalizado, hash da senha e data de criação; o histórico da conversa não é persistido.
-- Redis armazena sessão e rate limits por IP e por conta. Limites locais: cadastro 5 por hora por IP; login 10 por 15 minutos por IP; tutoria 25 por 15 minutos por IP e por conta.
-- Mensagens permanecem na memória do navegador e são enviadas ao servidor e à OpenAI para responder. A aplicação não grava o histórico em banco ou em logs; aplica-se a política de dados do provedor.
-- A chamada OpenAI usa store: false, saída JSON estruturada e limites de tokens.
+- O PostgreSQL armazena dados da conta e conversas vinculadas à conta: tema, nível, título, mensagens estruturadas, estado de escopo, síntese e traduções. A exclusão da conversa remove dados dependentes em cascata.
+- Redis armazena sessão e rate limits por IP e por conta. Limites locais: cadastro 5 por hora por IP; login 10 por 15 minutos por IP; início de conversa, tutoria, síntese e tradução 25 por 15 minutos por IP e por conta, compartilhados entre chats.
+- O navegador envia IDs de conversa e turnos novos; o servidor carrega o histórico canônico do PostgreSQL. Mensagens são enviadas à OpenAI apenas para a resposta, síntese ou tradução solicitada. Nada do conteúdo das conversas é escrito nos logs da aplicação; aplicam-se as políticas de dados do provedor.
+- A chamada OpenAI usa `store: false`, saída JSON estruturada e limites de tokens. `store: false` não significa ausência de retenção de monitoramento do provedor.
+- O classificador de escopo participa da mesma chamada do tutor. Após dois desvios consecutivos, a conversa é pausada; cada um dos dois primeiros desvios ainda pode gerar custo. Abrir uma conversa nova não redefine rate limits e não existe teto global exato de gastos na aplicação.
+- Traduções são sob demanda, pt-BR, vinculadas a mensagens elegíveis da conversa. Seleções têm até 500 caracteres; texto externo ao histórico é rejeitado e traduções idênticas são reutilizadas.
 - Ainda não existem confirmação de e-mail, recuperação de senha ou exclusão de conta.
 - Os limites atuais reduzem uso acidental, mas não são teto de gastos nem bloqueio contra abuso distribuído.
 - O nome do produto e a licença open source ainda não foram decididos.

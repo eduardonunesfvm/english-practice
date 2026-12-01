@@ -7,8 +7,6 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { RedisStore as RateLimitRedisStore, type RedisReply } from 'rate-limit-redis';
 import { createClient } from 'redis';
-import { ENGLISH_LEVELS, GRAMMAR_TOPICS, type EnglishLevel } from '../src/domain/grammar.js';
-import type { TutorMessage } from '../src/domain/tutor.js';
 import {
   cookieOptions,
   currentUser,
@@ -16,15 +14,13 @@ import {
   loginAccount,
   logoutAccount,
   registerAccount,
-  requireAuthentication,
 } from './auth.js';
 import { migrateDatabase, pool } from './database.js';
-import { OpenAITutorProvider, type TutorContext, type TutorProvider } from './provider.js';
+import { createConversationRouter } from './conversationRoutes.js';
+import { OpenAITutorProvider, type TutorProvider } from './provider.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 8787);
-const maxMessages = 31;
-const maxMessageLength = 2_000;
 const requestedRateLimit = Number(process.env.TUTOR_RATE_LIMIT ?? 25);
 const tutorRateLimit = Number.isSafeInteger(requestedRateLimit) && requestedRateLimit > 0
   ? requestedRateLimit
@@ -83,43 +79,11 @@ async function startServer(): Promise<void> {
   app.post('/api/auth/login', loginLimiter, loginAccount);
   app.post('/api/auth/logout', logoutAccount);
 
-  app.post('/api/tutor/turn', requireAuthentication, tutorIpLimiter, tutorUserLimiter, async (request, response) => {
-    const input = parseTutorRequest(request.body, 'turn');
-    if (input === 'session_limit') {
-      response.status(409).json({ error: { code: 'SESSION_LIMIT', message: 'Esta conversa chegou ao limite.' } });
-      return;
-    }
-    if (!input) {
-      response.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Confira as opções da sessão e tente novamente.' } });
-      return;
-    }
-    const provider = getProvider(response);
-    if (!provider) return;
-
-    try {
-      const turn = await provider.createTurn(input.context, input.history, input.opening);
-      response.json(turn);
-    } catch {
-      response.status(502).json({ error: { code: 'TUTOR_UNAVAILABLE', message: 'O tutor está temporariamente indisponível.' } });
-    }
-  });
-
-  app.post('/api/tutor/summary', requireAuthentication, tutorIpLimiter, tutorUserLimiter, async (request, response) => {
-    const input = parseTutorRequest(request.body, 'summary');
-    if (!input || input === 'session_limit') {
-      response.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Não foi possível ler o histórico da sessão.' } });
-      return;
-    }
-    const provider = getProvider(response);
-    if (!provider) return;
-
-    try {
-      const summary = await provider.createSummary(input.context, input.history);
-      response.json(summary);
-    } catch {
-      response.status(502).json({ error: { code: 'TUTOR_UNAVAILABLE', message: 'Não foi possível preparar a síntese agora.' } });
-    }
-  });
+  app.use('/api/conversations', createConversationRouter({
+    getProvider,
+    tutorIpLimiter,
+    tutorUserLimiter,
+  }));
 
   if (existsSync(distPath)) {
     app.use(express.static(distPath, { index: false }));
@@ -226,55 +190,14 @@ function parseTrustProxySetting(value: string | undefined): boolean | number | s
   return setting;
 }
 
-function getProvider(response: Response): TutorProvider | null {
+function getProvider(): TutorProvider | null {
   const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) {
-    response.status(503).json({ error: { code: 'AI_NOT_CONFIGURED', message: 'O tutor de IA ainda não está disponível neste ambiente.' } });
-    return null;
-  }
+  if (!key) return null;
   if (key !== providerKey) {
     providerInstance = new OpenAITutorProvider(key);
     providerKey = key;
   }
   return providerInstance;
-}
-
-function parseTutorRequest(value: unknown, operation: 'turn' | 'summary'): { context: TutorContext; history: TutorMessage[]; opening: boolean } | 'session_limit' | null {
-  if (!isRecord(value)) return null;
-  const topic = GRAMMAR_TOPICS.find((item) => item.id === value.topicId);
-  const level = ENGLISH_LEVELS.find((item) => item.id === value.level)?.id;
-  const opening = operation === 'turn' && value.opening === true;
-  if (!topic || !level || !Array.isArray(value.history)) return null;
-  if (operation === 'turn' && value.history.length > maxMessages) return 'session_limit';
-  if (value.history.length > maxMessages) return null;
-  if (operation === 'turn' && typeof value.opening !== 'boolean') return null;
-
-  const history: TutorMessage[] = [];
-  for (const message of value.history) {
-    if (!isRecord(message) || (message.role !== 'user' && message.role !== 'assistant')
-      || typeof message.content !== 'string' || message.content.length > maxMessageLength) return null;
-    history.push({ role: message.role, content: message.content });
-  }
-
-  if (operation === 'turn') {
-    if (opening && history.length !== 0) return null;
-    if (!opening && (history.length === 0 || history.length % 2 !== 0 || history[history.length - 1]?.role !== 'user')) return null;
-    if (history.length >= maxMessages) return 'session_limit';
-    for (let index = 0; index < history.length; index += 1) {
-      if (history[index]?.role !== (index % 2 === 0 ? 'assistant' : 'user')) return null;
-    }
-  } else {
-    if (history.length === 0 || history.length % 2 === 0) return null;
-    for (let index = 0; index < history.length; index += 1) {
-      if (history[index]?.role !== (index % 2 === 0 ? 'assistant' : 'user')) return null;
-    }
-  }
-
-  return {
-    context: { topic, level: level as EnglishLevel },
-    history,
-    opening,
-  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

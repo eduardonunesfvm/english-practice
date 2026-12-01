@@ -33,7 +33,7 @@ const redisClient = createClient({ url: process.env.REDIS_URL });
 const distPath = resolve(process.cwd(), 'dist');
 
 app.disable('x-powered-by');
-app.set('trust proxy', process.env.TRUST_PROXY ?? false);
+app.set('trust proxy', parseTrustProxySetting(process.env.TRUST_PROXY));
 app.use(express.json({ limit: '256kb' }));
 
 redisClient.on('error', () => {
@@ -211,6 +211,19 @@ function validateConfiguration(): void {
 
 function clientIp(request: Request): string {
   return request.ip ?? request.socket.remoteAddress ?? 'unknown';
+}
+
+function parseTrustProxySetting(value: string | undefined): boolean | number | string {
+  const setting = value?.trim();
+  if (!setting || setting === 'false') return false;
+  if (setting === 'true') return true;
+
+  if (/^\d+$/.test(setting)) {
+    const hops = Number(setting);
+    if (Number.isSafeInteger(hops)) return hops;
+  }
+
+  return setting;
 }
 
 function getProvider(response: Response): TutorProvider | null {

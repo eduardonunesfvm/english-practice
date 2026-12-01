@@ -29,7 +29,7 @@ flowchart LR
 ~~~
 
 - **Interface:** React, TypeScript e Vite; escolha de tópico e nível, conversa, feedback e síntese.
-- **Autenticação:** conta individual por e-mail e senha. O cadastro exige senha de 12 a 128 caracteres, com uma letra maiúscula e um caractere especial; a validação acontece na interface e no servidor. As senhas são armazenadas como hash Argon2id, nunca em texto puro. Não há organizações ou modelo multi-tenant.
+- **Autenticação:** conta individual por e-mail e senha. O cadastro exige senha de 8 a 128 caracteres, com ao menos uma letra maiúscula; não exige caractere especial. A validação acontece na interface e no servidor. As senhas são armazenadas como hash Argon2id, nunca em texto puro. Não há organizações ou modelo multi-tenant.
 - **Banco de dados:** PostgreSQL guarda contas e conversas. Cada conversa pertence a uma conta e contém tema, nível, título, estado, mensagens estruturadas, síntese e traduções. Excluir uma conversa apaga mensagens e traduções associadas em cascata. As migrações `001_users`, `002_conversations` e `003_translation_cache_hash` são aplicadas na inicialização do servidor.
 - **Sessões:** o Express usa cookie HttpOnly e SameSite=Lax; em produção, o cookie também é Secure. O identificador e os dados mínimos da sessão ficam no Redis por até sete dias.
 - **Limites de uso:** Redis compartilha contadores entre instâncias. Cadastro: 5 tentativas por hora e por IP; login: 10 tentativas a cada 15 minutos e por IP; chamadas de tutoria, síntese e tradução: 25 a cada 15 minutos, tanto por IP quanto por conta. O limite de tutoria é configurável e é compartilhado entre conversas.
@@ -41,7 +41,7 @@ Os limites reduzem uso acidental e abuso simples; não formam um limite global d
 
 ## Contas e segurança
 
-- Senhas têm entre 12 e 128 caracteres e são protegidas com Argon2id, configurado com 19 MiB de memória, duas iterações e paralelismo 1 — os parâmetros mínimos recomendados pelo [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+- Senhas têm entre 8 e 128 caracteres, com ao menos uma letra maiúscula e sem exigência de caractere especial. Elas são protegidas com Argon2id, configurado com 19 MiB de memória, duas iterações e paralelismo 1 — os parâmetros mínimos recomendados pelo [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 - Sessões são renovadas no login e no cadastro para reduzir risco de fixação de sessão.
 - A API exige origem confiável nas operações que alteram estado.
 - Redis é necessário para sessões e rate limits; PostgreSQL é necessário para contas e histórico de conversas.

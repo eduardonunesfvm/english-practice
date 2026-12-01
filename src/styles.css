@@ -705,16 +705,22 @@ input, textarea { caret-color: var(--deep); }
 .auth-field label { color: var(--ink); font-size: 13px; font-weight: 600; }
 .auth-field input { width: 100%; min-width: 0; height: 46px; border: 1px solid #76928a; border-radius: 8px; padding: 0 12px; color: var(--ink); background: var(--surface); font-size: 14px; }
 .auth-field input:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.auth-password-input-wrap { position: relative; min-width: 0; }
+.auth-password-input-wrap input { padding-right: 48px; }
+.auth-password-toggle { position: absolute; top: 50%; right: 6px; display: grid; width: 34px; height: 34px; transform: translateY(-50%); place-items: center; border: 0; border-radius: 6px; padding: 0; color: var(--muted); background: transparent; cursor: pointer; }
+.auth-password-toggle:hover { color: var(--deep); background: var(--surface-soft); }
+.auth-password-toggle:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 1px; }
+.auth-password-toggle svg { display: block; }
 .auth-field-help { margin: -1px 0 0; color: var(--muted); font-size: 11px; }
 .auth-password-rules { display: grid; gap: 6px; margin: 1px 0 0; padding: 0; list-style: none; }
 .auth-password-rule { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--danger); font-size: 11px; line-height: 1.4; }
-.auth-password-rule--met,
-.auth-password-match--met { color: var(--success); }
+.auth-password-rule--met { color: var(--success); }
 .auth-password-rule-marker { width: 14px; height: 14px; display: grid; place-items: center; border: 1.5px solid currentColor; border-radius: 50%; }
 .auth-password-rule-marker::after { width: 4px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; content: ""; opacity: 0; transform: translateY(-1px) rotate(45deg); }
 .auth-password-rule--met .auth-password-rule-marker::after { opacity: 1; }
 .auth-password-rule-status { font-size: 10px; font-weight: 600; }
 .auth-password-match { margin: -1px 0 0; color: var(--danger); font-size: 11px; }
+.auth-password-match--met { color: var(--success); }
 .auth-error { margin: 0; color: var(--danger); font-size: 12px; line-height: 1.5; }
 .auth-submit { width: 100%; margin-top: 2px; }
 .auth-account-note { margin: 18px 0 0; border-top: 1px solid var(--line); padding-top: 14px; color: var(--muted); font-size: 11px; line-height: 1.55; }

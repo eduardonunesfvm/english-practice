@@ -1,10 +1,9 @@
-export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
-export const PASSWORD_POLICY_ERROR = 'Confira o e-mail e use uma senha de 12 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial.';
+export const PASSWORD_POLICY_ERROR = 'Confira o e-mail e use uma senha de 8 a 128 caracteres, com ao menos uma letra maiúscula.';
 
 const uppercaseLetter = /\p{Lu}/u;
-const specialCharacter = /[^\p{L}\p{N}\s]/u;
 
 export function getPasswordRequirements(password: string) {
   return [
@@ -17,11 +16,6 @@ export function getPasswordRequirements(password: string) {
       id: 'uppercase',
       label: 'Ao menos uma letra maiúscula',
       met: uppercaseLetter.test(password),
-    },
-    {
-      id: 'special',
-      label: 'Ao menos um caractere especial',
-      met: specialCharacter.test(password),
     },
   ] as const;
 }

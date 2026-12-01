@@ -12,7 +12,7 @@ O catálogo oferece 28 conceitos gramaticais, de tempos verbais e condicionais a
 
 ## Produto e experiência
 
-A proposta é transformar um ponto de gramática em uma prática conversacional. O tutor faz uma pergunta por vez, mantém a conversa em inglês e oferece correções concisas em pt-BR. Ele deve separar erros gramaticais de alternativas apenas mais naturais e preservar o sentido que a pessoa quis expressar.
+A proposta é transformar um ponto de gramática em uma prática conversacional. O tutor mantém a conversa em inglês e oferece correções concisas em pt-BR. Ele pode reagir sem pergunta em alguns turnos, mas deixa um convite contextual para a pessoa continuar; respostas curtas recebem uma retomada fácil e despedidas explícitas são respeitadas. Quando ajuda a conversa, faz no máximo uma pergunta de continuidade. O conceito gramatical guia a sessão sem obrigar cada resposta a virar um exercício; correções distinguem erros de alternativas apenas mais naturais e preservam o sentido que a pessoa quis expressar.
 
 Cada conversa, mensagem, correção, síntese e tradução fica vinculada à conta no PostgreSQL até que a pessoa exclua a conversa. A aplicação envia à OpenAI o contexto necessário para responder, sintetizar ou traduzir. As chamadas usam `store: false`, mas isso não elimina as políticas de tratamento e monitoramento de dados do provedor. A exclusão remove os registros ativos associados em cascata; a retenção de backups segue a configuração do serviço de hospedagem.
 

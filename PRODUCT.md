@@ -20,7 +20,7 @@ Ajudar pessoas a praticar inglês por conversas curtas guiadas por um tópico gr
 
 ## Positioning
 
-O tutor faz uma pergunta por vez, mantém a conversa em inglês e oferece correções concisas em português brasileiro. Distingue erro gramatical de uma frase correta que apenas poderia soar mais natural.
+O tutor mantém a conversa em inglês e oferece correções concisas em português brasileiro. Pode reagir sem pergunta em alguns turnos, mas deixa um convite contextual para a pessoa continuar; respostas curtas recebem uma retomada fácil e despedidas explícitas são respeitadas. Quando fizer uma pergunta de continuidade, usa no máximo uma e a ancora no histórico. O conceito gramatical guia a sessão sem transformar cada resposta em um exercício. Distingue erro gramatical de uma frase correta que apenas poderia soar mais natural.
 
 ## Operating Context
 

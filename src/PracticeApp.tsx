@@ -355,12 +355,12 @@ export function PracticeApp({ user, onLogout }: { user: AuthUser; onLogout: () =
                   <div className="message-speaker"><span className="speaker-dot" aria-hidden="true" />Tutor de inglês{message.content.scope === 'out_of_scope' && <span className="scope-label">Redirecionamento</span>}</div>
                   {message.content.feedback && <TranslatableLine enabled={message.isInScope !== false} allowWhole={false} className="tutor-feedback" messageId={message.id} field="feedback" text={message.content.feedback} translations={message.translations} onTranslate={translateText} />}
                   {message.content.correction && <CorrectionNote correction={message.content.correction} messageId={message.id} translations={message.translations} onTranslate={translateText} />}
-                  <TranslatableLine enabled={message.isInScope !== false} allowWhole={false} className="tutor-question" messageId={message.id} field="nextQuestion" text={message.content.nextQuestion} translations={message.translations} onTranslate={translateText} />
+                  {message.content.nextQuestion.trim() && <TranslatableLine enabled={message.isInScope !== false} allowWhole={false} className="tutor-question" messageId={message.id} field="nextQuestion" text={message.content.nextQuestion} translations={message.translations} onTranslate={translateText} />}
                   {message.isInScope !== false && <WholeMessageTranslation messageId={message.id} translations={message.translations} onTranslate={translateText} />}
                 </article>
               ))}
               {pendingText && <article className="message message--learner message--pending"><div className="message-speaker"><span className="speaker-dot speaker-dot--learner" aria-hidden="true" />Você</div><p>{pendingText}</p></article>}
-              {busy === 'sending' && <div className="thinking-line" role="status"><span className="speaker-dot speaker-dot--active" aria-hidden="true" />O tutor está preparando a próxima pergunta…</div>}
+              {busy === 'sending' && <div className="thinking-line" role="status"><span className="speaker-dot speaker-dot--active" aria-hidden="true" />O tutor está respondendo…</div>}
             </section>
 
             {isPaused || isAtLimit ? (

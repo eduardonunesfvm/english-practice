@@ -21,7 +21,7 @@ Este projeto é um protótipo open source de prática de inglês por conversas g
 ## Decisões de produto e tutoria
 
 - Mantenha a conversa em inglês e explique correções em português brasileiro.
-- Faça uma pergunta por vez e mantenha tópico e nível visíveis durante a sessão.
+- Faça no máximo uma pergunta de continuidade por turno; omita-a quando uma reação natural for suficiente, mas deixe um convite contextual para a pessoa continuar enquanto a prática estiver aberta. Respostas curtas recebem uma retomada fácil; despedidas explícitas são tratadas cordialmente sem insistência. Mantenha o tópico e o nível como objetivos da sessão sem exigir o conceito gramatical em toda resposta.
 - Corrija erros relevantes com concisão: trecho original, versão corrigida e motivo simples.
 - Diferencie erro gramatical de uma alternativa apenas mais natural; preserve o sentido pretendido.
 - Quando a resposta estiver correta, prossiga em vez de inventar uma correção.

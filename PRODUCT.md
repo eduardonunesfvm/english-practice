@@ -29,9 +29,10 @@ O MVP inclui cadastro e login individuais, conversa por texto e síntese ao ence
 ## Capabilities and Constraints
 
 - O MVP é por texto; voz fica para uma fase futura.
+- O catálogo oferece 28 conceitos gramaticais de níveis variados; a pessoa escolhe separadamente o conceito e um nível CEFR de A1 a C2.
 - A API do projeto chama GPT-6 Luna pela Responses API; o SDK do provedor só existe no servidor.
 - A chave OPENAI_API_KEY é segredo do backend. Quem pratica não precisa ter uma chave própria.
-- Contas individuais usam senha de 12 a 128 caracteres armazenada como hash Argon2id.
+- Contas individuais usam senha de 12 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial; a senha é armazenada como hash Argon2id.
 - Sessões autenticadas usam cookie HttpOnly, SameSite=Lax, Secure em produção e Redis com duração máxima de sete dias.
 - As rotas de tutoria exigem uma sessão autenticada.
 - O PostgreSQL armazena identificador, e-mail normalizado, hash da senha e data de criação; o histórico da conversa não é persistido.

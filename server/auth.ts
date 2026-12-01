@@ -1,6 +1,7 @@
 import argon2, { argon2id } from 'argon2';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Request, RequestHandler } from 'express';
+import { meetsPasswordRequirements, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_POLICY_ERROR } from '../src/domain/passwordPolicy.js';
 import { pool } from './database.js';
 
 const argonOptions = {
@@ -27,8 +28,8 @@ export const currentUser: RequestHandler = (request, response) => {
 
 export const registerAccount: RequestHandler = async (request, response) => {
   const credentials = parseCredentials(request.body);
-  if (!credentials) {
-    response.status(400).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Informe um e-mail válido e uma senha com pelo menos 12 caracteres.' } });
+  if (!credentials || !meetsPasswordRequirements(credentials.password)) {
+    response.status(400).json({ error: { code: 'INVALID_CREDENTIALS', message: PASSWORD_POLICY_ERROR } });
     return;
   }
 
@@ -120,7 +121,7 @@ function parseCredentials(value: unknown): { email: string; password: string } |
   const email = value.email.trim().toLowerCase();
   const password = value.password;
   if (email.length < 3 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
-  if (password.length < 12 || password.length > 128) return null;
+  if (password.length < PASSWORD_MIN_LENGTH || password.length > PASSWORD_MAX_LENGTH) return null;
   return { email, password };
 }
 

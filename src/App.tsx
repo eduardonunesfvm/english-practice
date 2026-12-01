@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ENGLISH_LEVELS, GRAMMAR_TOPICS, type EnglishLevel } from './domain/grammar';
+import { getPasswordRequirements, meetsPasswordRequirements, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './domain/passwordPolicy';
 import type { SessionSummary, TutorCorrection, TutorTurn } from './domain/tutor';
 import { authenticate, getCurrentUser, logout, type AuthMode, type AuthUser } from './services/authClient';
 import type { TutorClient } from './services/tutorClient';
@@ -427,9 +428,14 @@ function AuthPanel({ onAuthenticated }: { onAuthenticated: (user: AuthUser) => v
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const isRegistering = mode === 'register';
+  const passwordRequirements = isRegistering ? getPasswordRequirements(password) : [];
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isRegistering && !meetsPasswordRequirements(password)) {
+      setError('Atenda aos requisitos indicados para a senha.');
+      return;
+    }
     if (isRegistering && password !== confirmation) {
       setError('As senhas não correspondem.');
       return;
@@ -489,13 +495,28 @@ function AuthPanel({ onAuthenticated }: { onAuthenticated: (user: AuthUser) => v
               </div>
               <div className="auth-field">
                 <label htmlFor="auth-password">Senha</label>
-                <input id="auth-password" type="password" autoComplete={isRegistering ? 'new-password' : 'current-password'} minLength={12} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
-                {isRegistering && <p className="auth-field-help">Use entre 12 e 128 caracteres.</p>}
+                <input id="auth-password" type="password" autoComplete={isRegistering ? 'new-password' : 'current-password'} aria-describedby={isRegistering ? 'auth-password-rules' : undefined} minLength={PASSWORD_MIN_LENGTH} maxLength={PASSWORD_MAX_LENGTH} required value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} />
+                {isRegistering && (
+                  <ul id="auth-password-rules" className="auth-password-rules" aria-label="Requisitos da senha" aria-live="polite">
+                    {passwordRequirements.map((requirement) => (
+                      <li className={requirement.met ? 'auth-password-rule auth-password-rule--met' : 'auth-password-rule'} key={requirement.id}>
+                        <span className="auth-password-rule-marker" aria-hidden="true" />
+                        <span>{requirement.label}</span>
+                        <span className="auth-password-rule-status">{requirement.met ? 'Atendido' : 'Pendente'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
               {isRegistering && (
                 <div className="auth-field">
                   <label htmlFor="auth-confirmation">Confirme sua senha</label>
-                  <input id="auth-confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+                  <input id="auth-confirmation" type="password" autoComplete="new-password" aria-describedby={confirmation ? 'auth-confirmation-status' : undefined} minLength={PASSWORD_MIN_LENGTH} maxLength={PASSWORD_MAX_LENGTH} required value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setError(''); }} />
+                  {confirmation && (
+                    <p id="auth-confirmation-status" className={password === confirmation ? 'auth-password-match auth-password-match--met' : 'auth-password-match'} role="status">
+                      {password === confirmation ? 'As senhas correspondem.' : 'As senhas ainda não correspondem.'}
+                    </p>
+                  )}
                 </div>
               )}
 

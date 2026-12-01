@@ -8,7 +8,7 @@ Um site para praticar inglês em conversas curtas orientadas por um conceito gra
 
 O MVP oferece cadastro e login por e-mail e senha, seleção de tópico e nível, conversa por texto, correções e uma síntese ao encerrar. O tutor usa GPT-6 Luna pela API OpenAI. No serviço publicado, o responsável pelo deployment fornece a chave e assume o custo; quem pratica não precisa de chave própria.
 
-O catálogo inicial contém Past Perfect, Present Perfect e First Conditional, com níveis A2, B1, B2, C1 e C2. Voz, recuperação de senha, confirmação de e-mail e exclusão de conta ainda não estão implementadas.
+O catálogo oferece 28 conceitos gramaticais, de tempos verbais e condicionais a modais, comparativos, voz passiva, discurso indireto e orações relativas. A pessoa também escolhe entre os níveis A1, A2, B1, B2, C1 e C2. Voz, confirmação de e-mail, recuperação de senha e exclusão de conta ainda não existem.
 
 ## Produto e experiência
 
@@ -29,7 +29,7 @@ flowchart LR
 ~~~
 
 - **Interface:** React, TypeScript e Vite; escolha de tópico e nível, conversa, feedback e síntese.
-- **Autenticação:** conta individual por e-mail e senha. As senhas são armazenadas como hash Argon2id, nunca em texto puro. Não há organizações ou modelo multi-tenant.
+- **Autenticação:** conta individual por e-mail e senha. O cadastro exige senha de 12 a 128 caracteres, com uma letra maiúscula e um caractere especial; a validação acontece na interface e no servidor. As senhas são armazenadas como hash Argon2id, nunca em texto puro. Não há organizações ou modelo multi-tenant.
 - **Banco de dados:** PostgreSQL guarda apenas o identificador, o e-mail normalizado, o hash de senha e a data de criação da conta. Migrações iniciais são aplicadas na inicialização do servidor.
 - **Sessões:** o Express usa cookie HttpOnly e SameSite=Lax; em produção, o cookie também é Secure. O identificador e os dados mínimos da sessão ficam no Redis por até sete dias.
 - **Limites de uso:** Redis compartilha contadores entre instâncias. Cadastro: 5 tentativas por hora e por IP; login: 10 tentativas a cada 15 minutos e por IP; tutoria: 25 chamadas a cada 15 minutos, tanto por IP quanto por conta. O limite de tutoria é configurável.

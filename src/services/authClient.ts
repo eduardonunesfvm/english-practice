@@ -41,7 +41,7 @@ async function readResponse(response: Response): Promise<AuthResponse> {
 function toAuthError(payload: AuthResponse, mode: AuthMode): string {
   switch (payload.error?.code) {
     case 'INVALID_LOGIN': return 'E-mail ou senha incorretos.';
-    case 'INVALID_CREDENTIALS': return 'Confira o e-mail e use uma senha com pelo menos 12 caracteres.';
+    case 'INVALID_CREDENTIALS': return payload.error.message ?? 'Confira o e-mail e use uma senha de 12 a 128 caracteres, com uma letra maiúscula e um caractere especial.';
     case 'ACCOUNT_NOT_CREATED': return 'Não foi possível criar a conta. Tente entrar ou confira os dados.';
     case 'RATE_LIMITED': return 'Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.';
     case 'AUTH_UNAVAILABLE': return payload.error.message ?? 'O serviço de contas está temporariamente indisponível.';

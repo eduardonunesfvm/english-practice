@@ -12,9 +12,11 @@ Este runbook cobre a primeira etapa do deployment. O ambiente `staging` valida a
 ## Imagem e deploy de staging
 
 1. O PR para `develop` executa CI e valida o Docker build. Após o merge, `.github/workflows/container.yml` publica `ghcr.io/eduardonunesfvm/english-practice:sha-<commit>`.
-2. O workflow registra no resumo o SHA de origem e o digest `sha256`. Copie a referência completa `ghcr.io/eduardonunesfvm/english-practice@sha256:...` para o serviço web de staging.
-3. Desative atualizações automáticas por tag e mantenha o serviço preso ao digest. Registre o SHA de origem, digest e ID do deploy no PR de staging.
-4. Configure `/api/ready` como health check. Ele retorna `200` quando PostgreSQL e Redis respondem e `503` quando algum deles não está disponível. O payload inclui a revisão da imagem, sem expor configurações ou segredos.
+2. O job `Deploy staging by digest` baixa a imagem sem autenticação, atualiza o serviço `web` do Railway para a referência `ghcr.io/...@sha256:...` e aguarda `/api/ready` confirmar o mesmo SHA da imagem. O resumo da execução registra SHA e digest.
+3. O job usa um Project Access Token restrito ao ambiente `staging`. Crie-o em Railway → projeto `english-practice` → Settings → Tokens, selecione somente o ambiente `staging` e salve o token como secret `RAILWAY_TOKEN` no GitHub environment `staging`. As variables `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID`, `RAILWAY_SERVICE_ID` e `APP_ORIGIN` já estão configuradas nesse environment. Nunca coloque o token em arquivo ou comentário.
+4. O pacote GHCR precisa estar público para Railway baixá-lo sem credenciais. Depois da primeira publicação, altere uma vez a visibilidade do pacote para Public no GitHub e confirme o acesso anônimo; o workflow falha antes de atualizar o Railway se a imagem ainda for privada.
+5. O serviço deve permanecer preso a um digest, sem atualização automática por tag. Use um service ID Railway exclusivo para staging; não conecte o serviço de produção ao mesmo ID, pois a origem de imagem pertence ao serviço.
+6. Configure `/api/ready` como health check. Ele retorna `200` quando PostgreSQL e Redis respondem e `503` quando algum deles não está disponível. O payload inclui a revisão da imagem, sem expor configurações ou segredos.
 
 ### Variáveis do serviço web
 

@@ -41,6 +41,8 @@ jobs:
     name: Publish container
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -87,3 +89,37 @@ jobs:
             echo "Image tag: `$IMAGE_TAG`"
             echo "Deploy by digest: `ghcr.io/${GITHUB_REPOSITORY}@${IMAGE_DIGEST}`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-staging:
+    name: Deploy staging by digest
+    needs: publish
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.APP_ORIGIN }}
+    concurrency:
+      group: railway-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check anonymous GHCR access
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ needs.publish.outputs.digest }}
+        run: docker pull "$IMAGE_REF"
+
+      - name: Deploy and verify staging readiness
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ needs.publish.outputs.digest }}
+          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SOURCE_REVISION: ${{ github.sha }}
+        run: node scripts/deploy-railway-staging.mjs

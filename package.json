@@ -22,6 +22,7 @@
     "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
     "openai": "^7.65.0",
+    "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "rate-limit-redis": "^6.0.2",
     "react": "^19.2.0",

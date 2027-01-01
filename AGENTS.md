@@ -8,8 +8,8 @@ Este projeto é um protótipo open source de prática de inglês por conversas g
 
 - Frontend em React, TypeScript e Vite; API Node.js/Express em server/.
 - Tutor por texto, conectado à API OpenAI com GPT-6 Luna por meio de TutorProvider.
-- Contas individuais com cadastro e login por e-mail e senha; não há organizações nem modelo multi-tenant.
-- Senhas são armazenadas como hashes Argon2id no PostgreSQL. Não registrar ou armazenar senha em texto puro.
+- Contas individuais com cadastro e login por e-mail e senha ou conta Google; não há organizações nem modelo multi-tenant.
+- Senhas locais são armazenadas como hashes Argon2id no PostgreSQL. Contas Google usam o identificador estável `sub`; vincular Google a um e-mail já cadastrado exige confirmar a senha local. Não registrar ou armazenar senha em texto puro.
 - express-session usa Redis para sessões com cookie HttpOnly, SameSite=Lax e Secure em produção.
 - Redis também armazena os rate limits. As rotas de tutoria exigem autenticação.
 - O PostgreSQL armazena conversas, mensagens estruturadas, sínteses e traduções associadas a cada conta. A pessoa pode apagar uma conversa; as linhas dependentes são removidas em cascata.
@@ -65,10 +65,11 @@ Este projeto é um protótipo open source de prática de inglês por conversas g
 
 ## Branches, CI/CD e releases
 
-Os workflows de CI definem os checks de build e lint, segredos e dependências. Configure os checks como obrigatórios em `develop` e `master`. O check automatizado de revisão dos agentes, o deploy e o rollback continuam pendentes.
+Os workflows de CI definem os checks de build e lint, segredos e dependências. Configure os checks como obrigatórios em `develop` e `master`. O check automatizado de revisão dos agentes continua pendente. O workflow de container valida Docker em PRs e publica a imagem de `develop` no GHCR após o merge.
 
 - **Branches de trabalho.** Crie uma branch curta por mudança a partir de `develop`. Para mudanças de código, rode `npm run build` antes de publicar a branch e abrir um pull request (PR) para `develop`. Rode também os comandos separados de lint e typecheck, quando disponíveis. Integre PRs de `feature/*` e `fix/*` para `develop` com squash merge e use um Conventional Commit em inglês como mensagem do commit resultante.
 - **Proteção e CI.** Proteja `develop` e `master` contra push direto, force push e exclusão. Exija PR e verificações obrigatórias para cada merge. Rode o CI a cada atualização do PR, incluindo o build e os testes do resultado da integração com a branch de destino atualizada. Registre a revisão dos agentes no PR com o SHA revisado e renove a revisão se o código mudar. Checks obrigatórios ausentes, desatualizados ou com falha bloqueiam o merge.
-- **Staging.** Cada merge em `develop` aciona o deploy automático em staging. Registre o commit e o artefato implantado e rode as verificações do ambiente. Use credenciais e serviços de dados separados dos de produção.
+- **Staging.** Cada merge em `develop` publica a imagem OCI no GHCR com tag de SHA e digest registrado. Implante a referência por digest em staging, sem atualização automática de tags. Registre commit, digest e deployment ID; confirme health check, login por senha, login Google, vinculação com senha e persistência sintética. Use credenciais OAuth, PostgreSQL, Redis e `SESSION_SECRET` exclusivos de staging. Consulte `docs/railway-deploy-rollback.md`.
 - **Produção.** Abra um PR de release para `master` com a versão candidata de `develop` validada em staging. Exija CI aprovado, revisão dos agentes e aprovação do PR. Se `develop` avançar durante a revisão, mantenha a versão candidata fixada em uma branch temporária ou valide a nova versão em staging e renove a aprovação. Integre o PR de release com merge commit, inclusive quando usar uma branch temporária. A proteção de `master` deve permitir esse tipo de merge. Promova o mesmo artefato validado em staging. Após o deploy e as verificações de produção passarem, crie uma tag semântica `vX.Y.Z` no commit de `master` correspondente à release. Registre a tag e o identificador do artefato implantado para rastreio e rollback.
+- **Rollback.** Reimplante o digest OCI anteriormente aprovado no serviço da aplicação e preserve a configuração atual, o PostgreSQL e o Redis. Não reverta schema nem restaure dados como parte do rollback normal do app. O botão “Rollback” do Railway também restaura variáveis anteriores; compare-as com a configuração corrente antes de usá-lo. Faça ensaio em staging antes da primeira produção.
 - **Limpeza e hotfixes.** Exclua automaticamente a branch temporária remota após o merge. O PR e o histórico integrado ficam registrados. Crie `hotfix/*` a partir de `master` e integre o PR para `master` com squash merge, após as mesmas verificações e aprovações. Depois, abra um PR de `master` para `develop` e integre com merge commit para preservar o commit da correção nas duas branches.

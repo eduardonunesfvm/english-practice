@@ -24,7 +24,7 @@ O tutor mantém a conversa em inglês e oferece correções concisas em portugu�
 
 ## Operating Context
 
-O MVP inclui cadastro e login individuais, conversa por texto, histórico persistente, tradução contextual, filtro de escopo e síntese. A pessoa usa uma conta comum de e-mail e senha; não há organizações ou tenants. O PostgreSQL guarda a conta e as conversas; o Redis mantém sessão autenticada e rate limits compartilhados. O modelo é GPT-6 Luna pela API OpenAI, cujo custo fica com quem opera o deployment.
+O MVP inclui cadastro e login individuais por e-mail e senha ou conta Google, conversa por texto, histórico persistente, tradução contextual, filtro de escopo e síntese. Não há organizações ou tenants. O PostgreSQL guarda a conta e as conversas; o Redis mantém sessão autenticada e rate limits compartilhados. O modelo é GPT-6 Luna pela API OpenAI, cujo custo fica com quem opera o deployment.
 
 ## Capabilities and Constraints
 
@@ -32,7 +32,8 @@ O MVP inclui cadastro e login individuais, conversa por texto, histórico persis
 - O catálogo oferece 28 conceitos gramaticais de níveis variados; a pessoa escolhe separadamente o conceito e um nível CEFR de A1 a C2.
 - A API do projeto chama GPT-6 Luna pela Responses API; o SDK do provedor só existe no servidor.
 - A chave OPENAI_API_KEY é segredo do backend. Quem pratica não precisa ter uma chave própria.
-- Contas individuais usam senha de 12 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial; a senha é armazenada como hash Argon2id.
+- Contas individuais podem usar senha de 8 a 128 caracteres, com ao menos uma letra maiúscula e sem exigência de caractere especial; a senha é armazenada como hash Argon2id.
+- Contas Google usam o identificador estável `sub`; contas criadas por esse meio não precisam de senha local. Vincular Google a uma conta de senha com o mesmo e-mail exige confirmar essa senha. A API guarda Client ID e Client Secret somente no backend e não persiste tokens OAuth.
 - Sessões autenticadas usam cookie HttpOnly, SameSite=Lax, Secure em produção e Redis com duração máxima de sete dias.
 - As rotas de tutoria exigem uma sessão autenticada.
 - O PostgreSQL armazena dados da conta e conversas vinculadas à conta: tema, nível, título, mensagens estruturadas, estado de escopo, síntese e traduções. A exclusão da conversa remove dados dependentes em cascata.

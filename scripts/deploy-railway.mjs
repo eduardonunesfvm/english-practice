@@ -8,13 +8,20 @@ const required = [
   'RAILWAY_SERVICE_ID',
   'RAILWAY_TOKEN',
   'SOURCE_REVISION',
+  'DEPLOY_ENVIRONMENT',
 ];
 
 for (const name of required) {
   if (!process.env[name]) throw new Error(`Missing required environment variable: ${name}`);
 }
 
-const { APP_ORIGIN, IMAGE_REF, RAILWAY_ENVIRONMENT_ID, RAILWAY_PROJECT_ID, RAILWAY_SERVICE_ID, RAILWAY_TOKEN, SOURCE_REVISION } = process.env;
+const { APP_ORIGIN, IMAGE_REF, RAILWAY_ENVIRONMENT_ID, RAILWAY_PROJECT_ID, RAILWAY_SERVICE_ID, RAILWAY_TOKEN, SOURCE_REVISION, DEPLOY_ENVIRONMENT } = process.env;
+
+if (!['staging', 'production'].includes(DEPLOY_ENVIRONMENT)) {
+  throw new Error('DEPLOY_ENVIRONMENT must be staging or production');
+}
+
+const environmentLabel = DEPLOY_ENVIRONMENT === 'production' ? 'Production' : 'Staging';
 
 if (!/^ghcr\.io\/[^\s@]+@sha256:[a-f0-9]{64}$/.test(IMAGE_REF)) {
   throw new Error('IMAGE_REF must be a GHCR image pinned to a SHA-256 digest');
@@ -64,33 +71,33 @@ async function railwayRequest(query, variables, operation) {
 
 async function getLatestDeployment() {
   const data = await railwayRequest(
-    'query LatestStagingDeployment($serviceId: String!, $environmentId: String!) { serviceInstance(serviceId: $serviceId, environmentId: $environmentId) { latestDeployment { id status } } }',
+    'query LatestDeployment($serviceId: String!, $environmentId: String!) { serviceInstance(serviceId: $serviceId, environmentId: $environmentId) { latestDeployment { id status } } }',
     { serviceId: RAILWAY_SERVICE_ID, environmentId: RAILWAY_ENVIRONMENT_ID },
-    'checking the staging deployment',
+    `checking the ${DEPLOY_ENVIRONMENT} deployment`,
   );
 
   return data.serviceInstance?.latestDeployment ?? null;
 }
 
 const imageUpdate = await railwayRequest(
-  'mutation UpdateStagingImage($serviceId: String!, $environmentId: String!, $image: String!) { serviceInstanceUpdate(serviceId: $serviceId, environmentId: $environmentId, input: { source: { image: $image } }) }',
+  'mutation UpdateServiceImage($serviceId: String!, $environmentId: String!, $image: String!) { serviceInstanceUpdate(serviceId: $serviceId, environmentId: $environmentId, input: { source: { image: $image } }) }',
   { serviceId: RAILWAY_SERVICE_ID, environmentId: RAILWAY_ENVIRONMENT_ID, image: IMAGE_REF },
-  'updating the staging service image',
+  `updating the ${DEPLOY_ENVIRONMENT} service image`,
 );
 
 if (imageUpdate.serviceInstanceUpdate !== true) {
-  throw new Error('Railway did not confirm the staging service image update');
+  throw new Error(`Railway did not confirm the ${DEPLOY_ENVIRONMENT} service image update`);
 }
 
 const deploymentData = await railwayRequest(
-  'mutation DeployStaging($serviceId: String!, $environmentId: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId) }',
+  'mutation DeployService($serviceId: String!, $environmentId: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId) }',
   { serviceId: RAILWAY_SERVICE_ID, environmentId: RAILWAY_ENVIRONMENT_ID },
-  'starting the staging deployment',
+  `starting the ${DEPLOY_ENVIRONMENT} deployment`,
 );
 const deploymentId = deploymentData.serviceInstanceDeployV2;
 
 if (typeof deploymentId !== 'string' || deploymentId.length === 0) {
-  throw new Error('Railway did not return a staging deployment ID');
+  throw new Error(`Railway did not return a ${DEPLOY_ENVIRONMENT} deployment ID`);
 }
 
 let lastStatus = 'no response';
@@ -98,10 +105,10 @@ let lastStatus = 'no response';
 for (let attempt = 1; attempt <= 60; attempt += 1) {
   const latestDeployment = await getLatestDeployment();
   if (latestDeployment?.id !== deploymentId) {
-    throw new Error('The staging deployment was superseded before readiness was confirmed');
+    throw new Error(`The ${DEPLOY_ENVIRONMENT} deployment was superseded before readiness was confirmed`);
   }
   if (['FAILED', 'CRASHED', 'REMOVED'].includes(latestDeployment.status)) {
-    throw new Error(`Railway staging deployment ${deploymentId} ended with status ${latestDeployment.status}`);
+    throw new Error(`Railway ${DEPLOY_ENVIRONMENT} deployment ${deploymentId} ended with status ${latestDeployment.status}`);
   }
 
   try {
@@ -111,7 +118,7 @@ for (let attempt = 1; attempt <= 60; attempt += 1) {
     if (response.ok) {
       const readiness = await response.json();
       if (latestDeployment.status === 'SUCCESS' && readiness.status === 'ready' && readiness.revision === SOURCE_REVISION) {
-        console.log(`Staging is ready on revision ${SOURCE_REVISION}.`);
+        console.log(`${environmentLabel} is ready on revision ${SOURCE_REVISION}.`);
         console.log(`Image digest deployed: ${IMAGE_REF}`);
         console.log(`Railway deployment ID: ${deploymentId}`);
         console.log(`Railway environment: ${RAILWAY_ENVIRONMENT_ID}`);
@@ -119,7 +126,7 @@ for (let attempt = 1; attempt <= 60; attempt += 1) {
         if (process.env.GITHUB_STEP_SUMMARY) {
           await appendFile(
             process.env.GITHUB_STEP_SUMMARY,
-            `### Staging deployment\n\nSource commit: \`${SOURCE_REVISION}\`\nImage digest: \`${IMAGE_REF}\`\nRailway deployment: \`${deploymentId}\`\n`,
+            `### ${environmentLabel} deployment\n\nSource commit: \`${SOURCE_REVISION}\`\nImage digest: \`${IMAGE_REF}\`\nRailway deployment: \`${deploymentId}\`\n`,
             'utf8',
           );
         }
@@ -135,4 +142,4 @@ for (let attempt = 1; attempt <= 60; attempt += 1) {
   if (attempt < 60) await new Promise((resolve) => setTimeout(resolve, 5_000));
 }
 
-throw new Error(`Staging did not become ready on the expected revision after 5 minutes (${lastStatus})`);
+throw new Error(`${environmentLabel} did not become ready on the expected revision after 5 minutes (${lastStatus})`);

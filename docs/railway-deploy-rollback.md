@@ -1,69 +1,53 @@
 # Deploy e rollback no Railway
 
-Este runbook cobre a primeira etapa do deployment. O ambiente `staging` valida a imagem, o login Google e a persistência antes de qualquer implantação em produção.
+Este runbook descreve o caminho de uma mudança até staging e produção e como voltar a uma versão anterior sem desfazer dados.
 
-## Ambientes
+## Estado atual
 
-- O projeto Railway `english-practice` começa com `staging`. Produção será criada como ambiente separado depois do aceite do staging.
-- O serviço web executa uma imagem OCI pública do GHCR. PostgreSQL e Redis ficam como serviços privados do mesmo ambiente; nenhum deles recebe domínio público.
-- Os dados e credenciais de staging são separados dos de produção. Use contas e conversas sintéticas.
-- O app serve o React e a API Express pelo mesmo processo. O container usa Node 22, escuta na porta `8080`, roda como usuário sem privilégios e não contém credenciais.
+- O projeto Railway `english-practice` tem ambientes `staging` e `production`, com serviços web, PostgreSQL e Redis em cada ambiente.
+- As instâncias e volumes de PostgreSQL e Redis são separados por ambiente. Uma conversa criada em staging não aparece em produção.
+- Staging está no digest `sha256:72a3bd45ff79dba493ca1a626d53398c75d7a3486e8bafb8079944bc6e910666` e revisão `07255ded537538fe8f28dc8d4d27a70618bdaf58`.
+- O ambiente de produção foi criado a partir da configuração de staging. `APP_ORIGIN` e um `SESSION_SECRET` exclusivo já foram definidos. O login Google está desativado nesse ambiente até existir um cliente OAuth próprio de produção. `OPENAI_API_KEY` ainda precisa ser configurada para habilitar o tutor.
+- O domínio gerado de produção é `https://web-production-ef864f51.up.railway.app`.
 
-## Imagem e deploy de staging
+## Caminho de CI/CD
 
-1. O PR para `develop` executa CI e valida o Docker build. Após o merge, `.github/workflows/container.yml` publica `ghcr.io/eduardonunesfvm/english-practice:sha-<commit>`.
-2. O job `Deploy staging by digest` baixa a imagem sem autenticação, atualiza o serviço `web` do Railway para a referência `ghcr.io/...@sha256:...` e aguarda `/api/ready` confirmar o mesmo SHA da imagem. O resumo da execução registra SHA e digest.
-3. O job usa um Project Access Token restrito ao ambiente `staging`. Crie-o em Railway → projeto `english-practice` → Settings → Tokens, selecione somente o ambiente `staging` e salve o token como secret `RAILWAY_TOKEN` no GitHub environment `staging`. As variables `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID`, `RAILWAY_SERVICE_ID` e `APP_ORIGIN` já estão configuradas nesse environment. Nunca coloque o token em arquivo ou comentário.
-4. O pacote GHCR precisa estar público para Railway baixá-lo sem credenciais. Depois da primeira publicação, altere uma vez a visibilidade do pacote para Public no GitHub e confirme o acesso anônimo; o workflow falha antes de atualizar o Railway se a imagem ainda for privada.
-5. O serviço deve permanecer preso a um digest, sem atualização automática por tag. Use um service ID Railway exclusivo para staging e outro para produção. A descrição de `environmentId` no schema GraphQL da Railway avisa que, fora de ambientes fork, a atualização pode se propagar a todos os ambientes não fork do mesmo serviço; não reutilize o ID de staging em produção.
-6. Configure `/api/ready` como health check. Ele retorna `200` quando PostgreSQL e Redis respondem e `503` quando algum deles não está disponível. O payload inclui a revisão da imagem, sem expor configurações ou segredos.
+1. Um PR para `develop` ou `master` executa os checks do repositório e valida o build Docker sem publicar imagem.
+2. Ao integrar em `develop`, o workflow constrói a imagem com o SHA do commit, publica uma tag exclusiva no GHCR e registra o digest. O job de staging baixa pelo digest, atualiza o serviço com `serviceInstanceUpdate` indicando o `environmentId`, inicia um deployment e espera `/api/ready` confirmar o SHA embutido na imagem.
+3. Depois de staging aprovado, abra o PR de release de `develop` para `master` e use **Create a merge commit**. O segundo pai do merge é o commit de `develop` validado. No push em `master`, o workflow procura a imagem publicada para esse SHA, resolve seu digest e promove essa mesma imagem a produção, sem reconstruí-la.
+4. Um hotfix integrado por squash em `master` não tem um segundo pai com imagem de staging. Nesse caso, o workflow constrói e publica a imagem do commit de hotfix e implanta esse digest depois dos checks do PR.
+5. Cada job mantém seu próprio grupo de concorrência (`railway-staging` e `railway-production`) e usa a origem, IDs e Project Access Token do GitHub Environment correspondente.
 
-### Variáveis do serviço web
+O script `scripts/deploy-railway.mjs` faz uma única atualização de imagem e uma chamada de deploy. Em seguida, confirma que o deployment mais recente continua sendo o iniciado pelo job e verifica `/api/ready` até receber o SHA esperado. O job falha se Railway rejeitar a chamada, se o deployment mudar ou se a revisão/health check não corresponder.
 
-Configure no Railway somente no ambiente `staging`:
+### Configuração dos ambientes
 
-| Variável | Valor |
-| --- | --- |
-| `NODE_ENV` | `production` |
-| `PORT` | `8080` |
-| `APP_ORIGIN` | Origem HTTPS do domínio de staging, sem caminho |
-| `TRUST_PROXY` | `1`, se o tráfego vier pelo proxy Railway padrão |
-| `DATABASE_URL` | Referência privada ao `DATABASE_URL` do serviço PostgreSQL de staging |
-| `REDIS_URL` | Referência privada ao `REDIS_URL` do Redis de staging |
-| `SESSION_SECRET` | Novo segredo aleatório exclusivo do staging, com pelo menos 32 caracteres |
-| `OPENAI_API_KEY` | Chave de API de staging, se o tutor fizer parte da validação funcional |
-| `GOOGLE_CLIENT_ID` | Client ID do cliente OAuth exclusivo de staging |
-| `GOOGLE_CLIENT_SECRET` | Client Secret do mesmo cliente OAuth, somente no backend |
+No GitHub, os environments `staging` e `production` precisam ter estas variables:
 
-Configure `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` juntos. No Google Cloud Console, autorize exatamente `${APP_ORIGIN}/api/auth/google/callback` e o domínio de staging. Não reutilize o cliente OAuth de produção.
+- `APP_ORIGIN`
+- `RAILWAY_PROJECT_ID`
+- `RAILWAY_ENVIRONMENT_ID`
+- `RAILWAY_SERVICE_ID`
 
-## Verificação de staging
+O environment `production` está restrito ao branch `master`. O secret `RAILWAY_TOKEN` existe em `staging`; ainda falta criar um Project Access Token para `production` e adicioná-lo como secret no GitHub Environment `production`. Nunca copie um token para Git, workflow, issue ou comentário.
 
-Depois de cada deploy, registre o resultado junto ao SHA e digest:
+No serviço web de cada ambiente, use PostgreSQL, Redis e `SESSION_SECRET` próprios. Configure `NODE_ENV=production`, `PORT=8080`, `TRUST_PROXY` conforme a topologia Railway e `APP_ORIGIN` com o domínio daquele ambiente. Em produção, configure `OPENAI_API_KEY` se o tutor deve responder. Para login Google de produção, crie um cliente OAuth separado e configure `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` juntos. Autorize exatamente `https://web-production-ef864f51.up.railway.app/api/auth/google/callback` no Google Cloud Console. O cliente de staging não deve ser reutilizado em produção.
 
-1. Confirme que o deployment ficou `SUCCESS`, que `/api/ready` retorna `200` e que a revisão corresponde ao SHA da imagem.
-2. Abra a interface HTTPS e confirme que login por senha e entrada Google aparecem, sem erros de cookie ou callback.
-3. Use uma conta Google sintética para criar conta, sair e entrar novamente.
-4. Com outra identidade sintética que compartilhe e-mail com uma conta local de staging, confirme a senha antes de vincular Google e verifique que as conversas anteriores continuam na mesma conta.
-5. Crie uma conversa sintética, atualize a página e confirme que o histórico segue associado à conta. Apague os dados sintéticos após os ensaios.
+Não libere a primeira versão de produção aos usuários até que o token de deployment e os segredos funcionais estejam configurados, os checks de PR estejam aprovados e o smoke check seja concluído.
 
-Não use contas ou conversas reais no staging.
+## Ensaio de rollback realizado em staging
 
-## Ensaio e operação de rollback
+O rollback de aplicação é uma nova implantação do digest anterior. Assim, a configuração atual e os serviços de dados permanecem no lugar.
 
-O rollback padrão é uma nova implantação do digest anteriormente aprovado, mantendo as variáveis atuais e os mesmos serviços de PostgreSQL e Redis. Na tela de Deployments do serviço web de staging no Railway, selecione a implantação saudável anterior e use **Redeploy**. Se for necessário definir a imagem manualmente, use a referência `ghcr.io/...@sha256:...` registrada no resumo do GitHub Actions. Não altere nem remova o banco ou o volume durante esse procedimento.
+- Versão anterior: digest `sha256:97c61bc3af821d6a7080b9c22c1d73439a2e5b71f652672005c9d8eaa4293c78`, revisão `bdd59717e780bf3e21434759684db400450f2d3e`, deployment `411d58a7-6a96-4245-ab16-e5c757b41638`.
+- O endpoint `/api/ready` respondeu `200` e a verificação de interface encontrou `.google-sign-in-button` com o texto “Continuar com Google”.
+- Depois do ensaio, o digest atual foi reaplicado. Staging está novamente no digest `sha256:72a3bd45ff79dba493ca1a626d53398c75d7a3486e8bafb8079944bc6e910666`, revisão `07255ded537538fe8f28dc8d4d27a70618bdaf58`, deployment `0bd0b2fd-5c51-43e8-9a19-bb3659c77b3d`.
+- A API respondeu `200` na revisão esperada e a opção de login Google continuou visível após o retorno.
 
-O comando Railway “Rollback” restaura também variáveis customizadas da implantação anterior. Use-o somente depois de comparar essas variáveis com a configuração atual; para preservar a configuração corrente, implante diretamente o digest anterior.
+Para repetir o ensaio, abra Deployments do serviço web no ambiente `staging` e use **Redeploy** sobre a implantação anterior saudável. O botão **Rollback** do Railway pode restaurar também variáveis customizadas; compare-as com a configuração atual antes de usá-lo. Não remova nem restaure PostgreSQL ou Redis durante um rollback normal da aplicação.
 
-Antes do primeiro deploy em produção:
+## Verificações de staging e produção
 
-1. Tenha pelo menos duas implantações de staging concluídas e registre ambas as referências OCI por digest.
-2. Mantenha uma conversa sintética criada antes da segunda implantação.
-3. Reimplante o digest anterior e confirme `/api/ready`, login Google e por senha, além da conversa sintética.
-4. Registre os IDs e resultados das implantações e confirme que o serviço voltou ao digest escolhido.
+Use dados sintéticos. Confirme health check, login por senha, login Google e vinculação com senha quando o OAuth do ambiente estiver configurado, persistência de conversa e resposta do tutor quando a chave OpenAI estiver configurada. Registre para cada release o commit, o digest OCI, o deployment ID e o resultado das verificações.
 
-Migrações são aditivas e o rollback do app nunca reverte ou apaga dados. Se uma mudança futura remover ou renomear estrutura, não implante código incompatível com o schema existente antes de documentar e ensaiar uma estratégia de migração de duas fases. Restaurar backup é um procedimento separado e exige validar primeiro em uma cópia isolada.
-
-## Promoção para produção
-
-Produção fica fora desta primeira implantação. Depois do aceite do staging, abra PR de release para `master`, exija CI e aprovação, confirme igualdade da árvore de arquivos entre o commit candidato de `develop` e o merge de release, e implante em produção o mesmo digest validado em staging. Configure variáveis, OAuth, PostgreSQL e Redis próprios de produção. Após health check e smoke checks aprovados, marque o commit de `master` com `vX.Y.Z` e gere as notas de release.
+Migrações são aditivas. O rollback do app nunca remove tabelas ou restaura dados. Mudanças incompatíveis de schema precisam de uma migração em fases e ensaio próprio; restaurar backup é outro procedimento e deve ser validado numa cópia isolada.

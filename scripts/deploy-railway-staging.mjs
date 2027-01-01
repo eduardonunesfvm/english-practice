@@ -52,7 +52,11 @@ async function railwayRequest(query, variables, operation) {
   }
 
   if (result.errors?.length || !result.data) {
-    throw new Error(`Railway returned an API error while ${operation}; check the staging token scope and service configuration`);
+    const details = result.errors
+      ?.map((item) => String(item.message ?? 'Unknown GraphQL error').replaceAll(RAILWAY_TOKEN, '[redacted]').replace(/\s+/g, ' '))
+      .join('; ')
+      .slice(0, 500);
+    throw new Error(`Railway API error while ${operation}${details ? `: ${details}` : ''}`);
   }
 
   return result.data;
@@ -68,56 +72,25 @@ async function getLatestDeployment() {
   return data.serviceInstance?.latestDeployment ?? null;
 }
 
-async function getReadyRevision() {
-  try {
-    const response = await fetch(readinessUrl, { signal: AbortSignal.timeout(8_000) });
-    if (!response.ok) return null;
-    const readiness = await response.json();
-    return readiness.status === 'ready' ? readiness.revision : null;
-  } catch {
-    return null;
-  }
-}
-
-const previousDeployment = await getLatestDeployment();
-const previousDeploymentId = previousDeployment?.id ?? null;
-
-const connected = await railwayRequest(
-  'mutation ConnectImage($id: String!, $input: ServiceConnectInput!) { serviceConnect(id: $id, input: $input) { id } }',
-  { id: RAILWAY_SERVICE_ID, input: { image: IMAGE_REF } },
+const imageUpdate = await railwayRequest(
+  'mutation UpdateStagingImage($serviceId: String!, $environmentId: String!, $image: String!) { serviceInstanceUpdate(serviceId: $serviceId, environmentId: $environmentId, input: { source: { image: $image } }) }',
+  { serviceId: RAILWAY_SERVICE_ID, environmentId: RAILWAY_ENVIRONMENT_ID, image: IMAGE_REF },
   'updating the staging service image',
 );
 
-if (connected.serviceConnect?.id !== RAILWAY_SERVICE_ID) {
+if (imageUpdate.serviceInstanceUpdate !== true) {
   throw new Error('Railway did not confirm the staging service image update');
 }
 
-let deploymentId = null;
-for (let attempt = 1; attempt <= 24; attempt += 1) {
-  const latestDeployment = await getLatestDeployment();
-  if (latestDeployment?.id && latestDeployment.id !== previousDeploymentId) {
-    deploymentId = latestDeployment.id;
-    if (['FAILED', 'CRASHED', 'REMOVED'].includes(latestDeployment.status)) {
-      throw new Error(`Railway staging deployment ${deploymentId} ended with status ${latestDeployment.status}`);
-    }
-    break;
-  }
+const deploymentData = await railwayRequest(
+  'mutation DeployStaging($serviceId: String!, $environmentId: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId) }',
+  { serviceId: RAILWAY_SERVICE_ID, environmentId: RAILWAY_ENVIRONMENT_ID },
+  'starting the staging deployment',
+);
+const deploymentId = deploymentData.serviceInstanceDeployV2;
 
-  if (
-    latestDeployment?.id &&
-    latestDeployment.id === previousDeploymentId &&
-    latestDeployment.status === 'SUCCESS' &&
-    (await getReadyRevision()) === SOURCE_REVISION
-  ) {
-    deploymentId = latestDeployment.id;
-    break;
-  }
-
-  if (attempt < 24) await new Promise((resolve) => setTimeout(resolve, 5_000));
-}
-
-if (!deploymentId) {
-  throw new Error('Railway did not report a staging deployment after updating the image source');
+if (typeof deploymentId !== 'string' || deploymentId.length === 0) {
+  throw new Error('Railway did not return a staging deployment ID');
 }
 
 let lastStatus = 'no response';

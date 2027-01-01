@@ -51,7 +51,7 @@ Não use contas ou conversas reais no staging.
 
 ## Ensaio e operação de rollback
 
-O rollback padrão é uma nova implantação do digest anteriormente aprovado, mantendo as variáveis atuais e os mesmos serviços de PostgreSQL e Redis. No serviço web do Railway, defina a imagem pela referência `ghcr.io/...@sha256:...` registrada para o último deploy saudável e faça o deploy. Não altere nem remova o banco ou o volume durante esse procedimento.
+O rollback padrão é uma nova implantação do digest anteriormente aprovado, mantendo as variáveis atuais e os mesmos serviços de PostgreSQL e Redis. Na tela de Deployments do serviço web de staging no Railway, selecione a implantação saudável anterior e use **Redeploy**. Se for necessário definir a imagem manualmente, use a referência `ghcr.io/...@sha256:...` registrada no resumo do GitHub Actions. Não altere nem remova o banco ou o volume durante esse procedimento.
 
 O comando Railway “Rollback” restaura também variáveis customizadas da implantação anterior. Use-o somente depois de comparar essas variáveis com a configuração atual; para preservar a configuração corrente, implante diretamente o digest anterior.
 

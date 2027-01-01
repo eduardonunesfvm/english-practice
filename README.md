@@ -118,3 +118,11 @@ O repositório está sendo preparado para publicação. O nome do produto e a li
 As decisões visuais estão em DESIGN.md e os tokens usados pelo Impeccable em .impeccable/design.json. Os arquivos de DM Sans em src/assets/fonts são distribuídos sob SIL Open Font License 1.1; consulte src/assets/fonts/OFL.txt. A licença da fonte não define a licença deste repositório.
 
 Use Conventional Commits em inglês e atualize a documentação quando o comportamento, a arquitetura ou os comandos mudarem.
+
+### Verificações e releases
+
+Use Node.js 22.13 ou posterior para rodar o linter. Para mudanças de código, rode `npm ci`, `npm run lint` e `npm run build`. O CI exige build e lint, Gitleaks e revisão de dependências nos PRs para `develop` e `master`. A revisão de dependências bloqueia vulnerabilidades altas ou críticas introduzidas pelo PR. A auditoria npm semanal cobre a árvore completa e o conjunto de produção em verificações separadas. Alertas preexistentes são tratados em PRs de correção.
+
+As atualizações regulares do Dependabot miram `develop`. Se o Dependabot abrir uma correção de segurança para `master`, leve a mudança a `develop` ou abra um hotfix conforme o fluxo do AGENTS.md. Registre a revisão dos agentes no PR com o SHA revisado.
+
+Escolha a versão da release em SemVer. Depois de validar o deploy em produção, associe uma tag `vX.Y.Z` ao commit de `master` implantado e registre o identificador do artefato. Na página Releases do GitHub, selecione essa tag e a versão anterior e gere as notas automaticamente. Os rótulos `security`, `enhancement`, `bug`, `dependencies` e `documentation` organizam a lista de PRs. O repositório ainda não possui pipeline de deploy ou rollback.

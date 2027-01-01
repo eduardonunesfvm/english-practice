@@ -1,0 +1,20 @@
+changelog:
+  categories:
+    - title: Segurança
+      labels:
+        - security
+    - title: Funcionalidades
+      labels:
+        - enhancement
+    - title: Correções
+      labels:
+        - bug
+    - title: Dependências
+      labels:
+        - dependencies
+    - title: Documentação
+      labels:
+        - documentation
+    - title: Outras alterações
+      labels:
+        - '*'

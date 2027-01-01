@@ -38,7 +38,7 @@ Este projeto é um protótipo open source de prática de inglês por conversas g
 - Persista a mensagem da pessoa e a resposta estruturada do tutor na mesma transação, com sequência e identificador idempotente. Não mantenha transação aberta enquanto chama o provedor.
 - Classifique escopo na chamada normal do tutor. O servidor substitui respostas fora de escopo por redirecionamento fixo, pausa a conversa após dois desvios consecutivos e não chama o provedor de tutoria novamente enquanto estiver pausada.
 - Traduza somente texto que pertença a uma mensagem elegível da conversa da conta autenticada. Valide no servidor a mensagem, o campo e os offsets exatos; seleções têm limite de 500 caracteres. Não aceite texto colado fora do histórico.
-- Mantenha credenciais SQL parametrizadas, Argon2id para novas senhas e rotação de sessão após login/cadastro.
+- Mantenha consultas SQL parametrizadas, Argon2id para novas senhas e rotação de sessão após login/cadastro.
 - Preserve cookies HttpOnly e SameSite=Lax; Secure deve ficar ativo em produção.
 - Use a validação de origem nas requisições que alteram estado. Configure TRUST_PROXY apenas conforme a topologia real do servidor.
 - Mantenha limites no Redis para funcionar entre instâncias. Não os descreva como limite global de gastos nem como proteção completa contra abuso distribuído.
@@ -60,5 +60,15 @@ Este projeto é um protótipo open source de prática de inglês por conversas g
 - Escreva documentação em português brasileiro até que o idioma do produto seja decidido.
 - Diferencie requisitos confirmados, decisões provisórias e trabalho futuro.
 - Não escolha silenciosamente o nome comercial ou a licença.
-- Não declare verificações que não foram executadas. Não adicione nem execute testes, salvo solicitação da pessoa usuária.
+- Não declare verificações que não foram executadas. Adicione testes ou execute testes manualmente somente quando a pessoa usuária solicitar. O CI executa automaticamente as verificações configuradas para cada etapa.
 - Use Conventional Commits em inglês.
+
+## Branches, CI/CD e releases
+
+Os workflows de CI definem os checks de build e lint, segredos e dependências. Configure os checks como obrigatórios em `develop` e `master`. O check automatizado de revisão dos agentes, o deploy e o rollback continuam pendentes.
+
+- **Branches de trabalho.** Crie uma branch curta por mudança a partir de `develop`. Para mudanças de código, rode `npm run build` antes de publicar a branch e abrir um pull request (PR) para `develop`. Rode também os comandos separados de lint e typecheck, quando disponíveis. Integre PRs de `feature/*` e `fix/*` para `develop` com squash merge e use um Conventional Commit em inglês como mensagem do commit resultante.
+- **Proteção e CI.** Proteja `develop` e `master` contra push direto, force push e exclusão. Exija PR e verificações obrigatórias para cada merge. Rode o CI a cada atualização do PR, incluindo o build e os testes do resultado da integração com a branch de destino atualizada. Registre a revisão dos agentes no PR com o SHA revisado e renove a revisão se o código mudar. Checks obrigatórios ausentes, desatualizados ou com falha bloqueiam o merge.
+- **Staging.** Cada merge em `develop` aciona o deploy automático em staging. Registre o commit e o artefato implantado e rode as verificações do ambiente. Use credenciais e serviços de dados separados dos de produção.
+- **Produção.** Abra um PR de release para `master` com a versão candidata de `develop` validada em staging. Exija CI aprovado, revisão dos agentes e aprovação do PR. Se `develop` avançar durante a revisão, mantenha a versão candidata fixada em uma branch temporária ou valide a nova versão em staging e renove a aprovação. Integre o PR de release com merge commit, inclusive quando usar uma branch temporária. A proteção de `master` deve permitir esse tipo de merge. Promova o mesmo artefato validado em staging. Após o deploy e as verificações de produção passarem, crie uma tag semântica `vX.Y.Z` no commit de `master` correspondente à release. Registre a tag e o identificador do artefato implantado para rastreio e rollback.
+- **Limpeza e hotfixes.** Exclua automaticamente a branch temporária remota após o merge. O PR e o histórico integrado ficam registrados. Crie `hotfix/*` a partir de `master` e integre o PR para `master` com squash merge, após as mesmas verificações e aprovações. Depois, abra um PR de `master` para `develop` e integre com merge commit para preservar o commit da correção nas duas branches.

@@ -1,0 +1,13 @@
+.git
+.github
+.env
+.env.*
+.npmrc
+node_modules
+dist
+dist-server
+coverage
+output
+.agents
+openspec
+*.log

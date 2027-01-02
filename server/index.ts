@@ -16,6 +16,7 @@ import {
   registerAccount,
 } from './auth.js';
 import { migrateDatabase, pool } from './database.js';
+import { createGoogleAuthRouter } from './googleAuth.js';
 import { createConversationRouter } from './conversationRoutes.js';
 import { OpenAITutorProvider, type TutorProvider } from './provider.js';
 
@@ -66,6 +67,8 @@ async function startServer(): Promise<void> {
 
   const registerLimiter = redisRateLimit('register', 5, 60 * 60 * 1000);
   const loginLimiter = redisRateLimit('login', 10, 15 * 60 * 1000);
+  const googleStartLimiter = redisRateLimit('google-start', 10, 15 * 60 * 1000);
+  const googleLinkLimiter = redisRateLimit('google-link', 10, 15 * 60 * 1000);
   const tutorIpLimiter = redisRateLimit('tutor-ip', tutorRateLimit, 15 * 60 * 1000);
   const tutorUserLimiter = redisRateLimit('tutor-user', tutorRateLimit, 15 * 60 * 1000, (request) =>
     request.session.userId ? `user:${request.session.userId}` : `ip:${clientIp(request)}`,
@@ -74,9 +77,19 @@ async function startServer(): Promise<void> {
   app.get('/api/health', (_request, response) => {
     response.json({ status: 'ok', aiConfigured: Boolean(process.env.OPENAI_API_KEY?.trim()) });
   });
+  app.get('/api/ready', async (_request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    try {
+      await Promise.all([pool.query('SELECT 1'), redisClient.ping()]);
+      response.json({ status: 'ready', revision: process.env.APP_REVISION ?? null });
+    } catch {
+      response.status(503).json({ status: 'unavailable' });
+    }
+  });
   app.get('/api/auth/me', currentUser);
   app.post('/api/auth/register', registerLimiter, registerAccount);
   app.post('/api/auth/login', loginLimiter, loginAccount);
+  app.use('/api/auth/google', createGoogleAuthRouter(googleStartLimiter, googleLinkLimiter));
   app.post('/api/auth/logout', logoutAccount);
 
   app.use('/api/conversations', createConversationRouter({
@@ -164,6 +177,11 @@ function validateConfiguration(): void {
   if (!process.env.DATABASE_URL?.trim()) throw new Error('DATABASE_URL missing');
   if (!process.env.REDIS_URL?.trim()) throw new Error('REDIS_URL missing');
   if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET missing or too short');
+  const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  if (Boolean(googleClientId) !== Boolean(googleClientSecret)) {
+    throw new Error('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together');
+  }
   if (process.env.NODE_ENV === 'production' && !process.env.APP_ORIGIN?.trim()) throw new Error('APP_ORIGIN missing in production');
   if (process.env.APP_ORIGIN) {
     const appOrigin = new URL(process.env.APP_ORIGIN);

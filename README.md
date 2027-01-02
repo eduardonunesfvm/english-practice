@@ -6,7 +6,7 @@ Um site para praticar inglês em conversas curtas orientadas por um conceito gra
 
 ## Estado do projeto
 
-O MVP oferece cadastro e login por e-mail e senha, seleção de tópico e nível, conversas por texto salvas na conta, correções, traduções contextuais e sínteses. O tutor usa GPT-6 Luna pela API OpenAI. No serviço publicado, o responsável pelo deployment fornece a chave e assume o custo; quem pratica não precisa de chave própria.
+O MVP oferece cadastro e login por e-mail e senha ou conta Google, seleção de tópico e nível, conversas por texto salvas na conta, correções, traduções contextuais e sínteses. O tutor usa GPT-6 Luna pela API OpenAI. No serviço publicado, o responsável pelo deployment fornece a chave e assume o custo; quem pratica não precisa de chave própria.
 
 O catálogo oferece 28 conceitos gramaticais, de tempos verbais e condicionais a modais, comparativos, voz passiva, discurso indireto e orações relativas. A pessoa também escolhe entre os níveis A1, A2, B1, B2, C1 e C2. Voz, confirmação de e-mail, recuperação de senha e exclusão de conta ainda não existem.
 
@@ -29,8 +29,8 @@ flowchart LR
 ~~~
 
 - **Interface:** React, TypeScript e Vite; escolha de tópico e nível, conversa, feedback e síntese.
-- **Autenticação:** conta individual por e-mail e senha. O cadastro exige senha de 8 a 128 caracteres, com ao menos uma letra maiúscula; não exige caractere especial. A validação acontece na interface e no servidor. As senhas são armazenadas como hash Argon2id, nunca em texto puro. Não há organizações ou modelo multi-tenant.
-- **Banco de dados:** PostgreSQL guarda contas e conversas. Cada conversa pertence a uma conta e contém tema, nível, título, estado, mensagens estruturadas, síntese e traduções. Excluir uma conversa apaga mensagens e traduções associadas em cascata. As migrações `001_users`, `002_conversations` e `003_translation_cache_hash` são aplicadas na inicialização do servidor.
+- **Autenticação:** conta individual por e-mail e senha ou conta Google. O cadastro por senha exige 8 a 128 caracteres, com ao menos uma letra maiúscula; não exige caractere especial. A validação acontece na interface e no servidor. Senhas são armazenadas como hash Argon2id, nunca em texto puro. Contas Google não precisam de senha local e são identificadas pelo identificador estável do Google. Antes de associar Google a uma conta local com o mesmo e-mail, a pessoa confirma a senha da conta existente. Não há organizações ou modelo multi-tenant.
+- **Banco de dados:** PostgreSQL guarda contas e conversas. Cada conversa pertence a uma conta e contém tema, nível, título, estado, mensagens estruturadas, síntese e traduções. Excluir uma conversa apaga mensagens e traduções associadas em cascata. As migrações `001_users`, `002_conversations`, `003_translation_cache_hash`, `004_google_authentication` e `005_google_sub_constraint` são aplicadas na inicialização do servidor.
 - **Sessões:** o Express usa cookie HttpOnly e SameSite=Lax; em produção, o cookie também é Secure. O identificador e os dados mínimos da sessão ficam no Redis por até sete dias.
 - **Limites de uso:** Redis compartilha contadores entre instâncias. Cadastro: 5 tentativas por hora e por IP; login: 10 tentativas a cada 15 minutos e por IP; chamadas de tutoria, síntese e tradução: 25 a cada 15 minutos, tanto por IP quanto por conta. O limite de tutoria é configurável e é compartilhado entre conversas.
 - **Tutor e filtro de escopo:** a API valida tema, nível, tamanho e ordem dos turnos carregados do banco. Cada prática aceita até 31 mensagens, com até 2.000 caracteres por resposta. O Luna classifica se a resposta está relacionada à prática na mesma chamada de tutoria. O servidor substitui uma resposta fora de escopo por um redirecionamento fixo e pausa aquela conversa após dois desvios consecutivos.
@@ -41,8 +41,9 @@ Os limites reduzem uso acidental e abuso simples; não formam um limite global d
 
 ## Contas e segurança
 
-- Senhas têm entre 8 e 128 caracteres, com ao menos uma letra maiúscula e sem exigência de caractere especial. Elas são protegidas com Argon2id, configurado com 19 MiB de memória, duas iterações e paralelismo 1 — os parâmetros mínimos recomendados pelo [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
-- Sessões são renovadas no login e no cadastro para reduzir risco de fixação de sessão.
+- Senhas locais têm entre 8 e 128 caracteres, com ao menos uma letra maiúscula e sem exigência de caractere especial. Elas são protegidas com Argon2id, configurado com 19 MiB de memória, duas iterações e paralelismo 1 — os parâmetros mínimos recomendados pelo [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+- Sessões são renovadas no login, cadastro e autenticação Google para reduzir risco de fixação de sessão.
+- A autenticação Google valida o token no backend, usa o identificador estável `sub` e exige e-mail verificado para novas contas. Códigos OAuth e tokens não são persistidos nem registrados.
 - A API exige origem confiável nas operações que alteram estado.
 - Redis é necessário para sessões e rate limits; PostgreSQL é necessário para contas e histórico de conversas.
 - Ainda não há confirmação de e-mail, recuperação de senha ou exclusão de conta. Se perder a senha, a pessoa não poderá recuperar o acesso por conta própria nesta versão.
@@ -77,6 +78,8 @@ Requisitos: Node.js 22+, npm e Docker com Docker Compose.
 
    Copie a saída para SESSION_SECRET no arquivo .env. Adicione uma chave em OPENAI_API_KEY se quiser testar as chamadas ao tutor. A chave precisa ter acesso à API e faturamento habilitado; um plano ChatGPT Plus, por si só, não inclui créditos de API.
 
+   Para testar a entrada Google, crie credenciais OAuth de aplicação web no Google Cloud Console, preencha GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET no `.env` e autorize exatamente `http://localhost:8787/api/auth/google/callback` como URI de redirecionamento. Sem ambas as credenciais, o botão Google fica oculto e a autenticação por senha continua disponível. Se apenas uma estiver definida, a API não inicia.
+
 4. Rode a aplicação:
 
    ~~~powershell
@@ -101,6 +104,7 @@ Configure no ambiente do servidor:
 - PORT — porta HTTP, se a hospedagem exigir.
 - TUTOR_RATE_LIMIT — chamadas do tutor permitidas por conta e por IP em 15 minutos.
 - TRUST_PROXY — configure somente conforme a topologia e as orientações do provedor.
+- GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET — credenciais OAuth de aplicação web, opcionais, exclusivas do backend e usadas em conjunto. Registre `${APP_ORIGIN}/api/auth/google/callback` como URI de redirecionamento autorizada no Google Cloud Console; configure um projeto OAuth separado para teste e produção.
 
 Compile e inicie:
 
@@ -110,6 +114,12 @@ npm start
 ~~~
 
 O comando de produção força NODE_ENV=production, exige APP_ORIGIN e usa cookies Secure. Ao terminar TLS em um proxy, configure TRUST_PROXY conforme a hospedagem para que a aplicação reconheça a conexão HTTPS e o IP de origem. Não exponha diretamente a configuração local do compose.
+
+Sem credenciais Google, a aplicação mantém o acesso por e-mail e senha. Para disponibilizar Google em produção, configure as duas variáveis no ambiente do backend e autorize o callback HTTPS `${APP_ORIGIN}/api/auth/google/callback` e o domínio público da aplicação no projeto OAuth de produção.
+
+## Deploy e rollback
+
+O runbook de staging, publicação da imagem pelo digest e ensaio de rollback está em [docs/railway-deploy-rollback.md](docs/railway-deploy-rollback.md). Produção permanece separada até staging passar pelos checks de autenticação e persistência.
 
 ## Contribuições, nome e licença
 
@@ -125,4 +135,4 @@ Use Node.js 22.13 ou posterior para rodar o linter. Para mudanças de código, r
 
 As atualizações regulares do Dependabot miram `develop`. Se o Dependabot abrir uma correção de segurança para `master`, leve a mudança a `develop` ou abra um hotfix conforme o fluxo do AGENTS.md. Registre a revisão dos agentes no PR com o SHA revisado.
 
-Escolha a versão da release em SemVer. Depois de validar o deploy em produção, associe uma tag `vX.Y.Z` ao commit de `master` implantado e registre o identificador do artefato. Na página Releases do GitHub, selecione essa tag e a versão anterior e gere as notas automaticamente. Os rótulos `security`, `enhancement`, `bug`, `dependencies` e `documentation` organizam a lista de PRs. O repositório ainda não possui pipeline de deploy ou rollback.
+Escolha a versão da release em SemVer. Depois de validar o deploy em produção, associe uma tag `vX.Y.Z` ao commit de `master` implantado e registre o digest da imagem. Na página Releases do GitHub, selecione essa tag e a versão anterior e gere as notas automaticamente. Os rótulos `security`, `enhancement`, `bug`, `dependencies` e `documentation` organizam a lista de PRs.

@@ -127,6 +127,40 @@ export async function migrateDatabase(): Promise<void> {
       await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [translationHashMigration]);
     }
 
+    const googleAuthenticationMigration = '004_google_authentication';
+    const googleAuthenticationResult = await client.query(
+      'SELECT version FROM schema_migrations WHERE version = $1',
+      [googleAuthenticationMigration],
+    );
+    if (googleAuthenticationResult.rowCount === 0) {
+      await client.query('ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL');
+      await client.query('ALTER TABLE users ADD COLUMN google_sub VARCHAR(255)');
+      await client.query('CREATE UNIQUE INDEX users_google_sub_unique_idx ON users (google_sub) WHERE google_sub IS NOT NULL');
+      await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [googleAuthenticationMigration]);
+    }
+
+    const googleSubConstraintMigration = '005_google_sub_constraint';
+    const googleSubConstraintResult = await client.query(
+      'SELECT version FROM schema_migrations WHERE version = $1',
+      [googleSubConstraintMigration],
+    );
+    if (googleSubConstraintResult.rowCount === 0) {
+      await client.query('DROP INDEX IF EXISTS users_google_sub_unique_idx');
+      await client.query(`
+        DO $$
+        BEGIN
+          IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint
+            WHERE conname = 'users_google_sub_unique' AND conrelid = 'users'::regclass
+          ) THEN
+            ALTER TABLE users ADD CONSTRAINT users_google_sub_unique UNIQUE (google_sub);
+          END IF;
+        END
+        $$
+      `);
+      await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [googleSubConstraintMigration]);
+    }
+
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');

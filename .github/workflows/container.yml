@@ -1,0 +1,245 @@
+name: Container image
+
+on:
+  pull_request:
+    branches: [develop, master]
+  push:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate container
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build without publishing
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          platforms: linux/amd64
+          build-args: APP_REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Require successful staging for a release PR
+        if: github.base_ref == 'master' && github.head_ref == 'develop'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/verify-staging-deployment.mjs
+
+  publish:
+    name: Publish or promote container
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.resolve.outputs.digest }}
+      source_revision: ${{ steps.resolve.outputs.source_revision }}
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Sign in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Read release source commit
+        id: release
+        if: github.ref == 'refs/heads/master'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if source_revision="$(git rev-parse --verify "${GITHUB_SHA}^2" 2>/dev/null)"; then
+            echo "source_revision=${source_revision}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Require successful staging deployment metadata
+        id: promote
+        if: steps.release.outputs.source_revision != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REVISION: ${{ steps.release.outputs.source_revision }}
+        run: node scripts/verify-staging-deployment.mjs
+
+      - name: Build and publish image
+        id: build
+        if: steps.promote.outputs.image_ref == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
+          build-args: APP_REVISION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Resolve immutable image reference
+        id: resolve
+        shell: bash
+        env:
+          PROMOTED_IMAGE_REF: ${{ steps.promote.outputs.image_ref }}
+          PROMOTED_SOURCE_REVISION: ${{ steps.promote.outputs.source_revision }}
+          BUILT_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$PROMOTED_IMAGE_REF" ]]; then
+            echo "digest=${PROMOTED_IMAGE_REF##*@}" >> "$GITHUB_OUTPUT"
+            echo "source_revision=${PROMOTED_SOURCE_REVISION}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$BUILT_DIGEST" != sha256:* ]]; then
+            echo '::error::The image build did not return an immutable digest.'
+            exit 1
+          fi
+
+          echo "digest=${BUILT_DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "source_revision=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Record immutable image reference
+        env:
+          IMAGE_DIGEST: ${{ steps.resolve.outputs.digest }}
+          SOURCE_REVISION: ${{ steps.resolve.outputs.source_revision }}
+          STAGING_RUN_ID: ${{ steps.promote.outputs.staging_run_id }}
+          STAGING_DEPLOYMENT_ID: ${{ steps.promote.outputs.staging_deployment_id }}
+        run: |
+          {
+            echo '### Published or promoted container image'
+            echo
+            echo "Source commit: `$SOURCE_REVISION`"
+            echo "Deploy by digest: `ghcr.io/${GITHUB_REPOSITORY}@${IMAGE_DIGEST}`"
+            if [[ -n "$STAGING_RUN_ID" ]]; then
+              echo "Validated staging run: `$STAGING_RUN_ID`"
+              echo "Staging deployment: `$STAGING_DEPLOYMENT_ID`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-staging:
+    name: Deploy staging by digest
+    needs: publish
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.APP_ORIGIN }}
+    concurrency:
+      group: railway-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check anonymous GHCR access
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ needs.publish.outputs.digest }}
+        run: docker pull "$IMAGE_REF"
+
+      - name: Deploy and verify staging readiness
+        id: deploy
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          DEPLOY_ENVIRONMENT: staging
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ needs.publish.outputs.digest }}
+          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SOURCE_REVISION: ${{ needs.publish.outputs.source_revision }}
+        run: node scripts/deploy-railway.mjs
+
+      - name: Write verified staging deployment metadata
+        shell: bash
+        env:
+          DEPLOYMENT_ID: ${{ steps.deploy.outputs.deployment_id }}
+          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+          SOURCE_REVISION: ${{ needs.publish.outputs.source_revision }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEPLOYMENT_ID" || ! "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo '::error::Staging deployment metadata is incomplete.'
+            exit 1
+          fi
+          jq -n \
+            --arg source_revision "$SOURCE_REVISION" \
+            --arg image_ref "ghcr.io/${GITHUB_REPOSITORY}@${IMAGE_DIGEST}" \
+            --arg deployment_id "$DEPLOYMENT_ID" \
+            '{source_revision: $source_revision, image_ref: $image_ref, deployment_id: $deployment_id}' \
+            > "$RUNNER_TEMP/staging-deployment.json"
+
+      - name: Keep staging deployment metadata
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-deployment-metadata
+          path: ${{ runner.temp }}/staging-deployment.json
+          if-no-files-found: error
+          retention-days: 90
+
+  deploy-production:
+    name: Deploy production by digest
+    needs: publish
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.APP_ORIGIN }}
+    concurrency:
+      group: railway-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check anonymous GHCR access
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ needs.publish.outputs.digest }}
+        run: docker pull "$IMAGE_REF"
+
+      - name: Deploy and verify production readiness
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          DEPLOY_ENVIRONMENT: production
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ needs.publish.outputs.digest }}
+          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SOURCE_REVISION: ${{ needs.publish.outputs.source_revision }}
+        run: node scripts/deploy-railway.mjs

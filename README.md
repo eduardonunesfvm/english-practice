@@ -1,4 +1,4 @@
-# Prática de inglês por conversa
+﻿# Prática de inglês por conversa
 
 > Protótipo open source em desenvolvimento. O nome do produto e a licença do repositório ainda estão em aberto.
 
@@ -17,6 +17,8 @@ A proposta é transformar um ponto de gramática em uma prática conversacional.
 Cada conversa, mensagem, correção, síntese e tradução fica vinculada à conta no PostgreSQL até que a pessoa exclua a conversa. A aplicação envia à OpenAI o contexto necessário para responder, sintetizar ou traduzir. As chamadas usam `store: false`, mas isso não elimina as políticas de tratamento e monitoramento de dados do provedor. A exclusão remove os registros ativos associados em cascata; a retenção de backups segue a configuração do serviço de hospedagem.
 
 ## Arquitetura
+
+Consulte o [system design](docs/system-design.md), o [histórico de decisões](docs/decisoes.md) e o [fluxo do projeto](docs/fluxo-do-projeto.md).
 
 ~~~mermaid
 flowchart LR

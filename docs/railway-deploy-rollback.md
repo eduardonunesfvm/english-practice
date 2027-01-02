@@ -1,4 +1,4 @@
-# Deploy e rollback no Railway
+﻿# Deploy e rollback no Railway
 
 Este runbook descreve o caminho de uma mudança até staging e produção e como voltar a uma versão anterior sem desfazer dados.
 
@@ -7,7 +7,7 @@ Este runbook descreve o caminho de uma mudança até staging e produção e como
 - O projeto Railway `english-practice` tem ambientes `staging` e `production`, com serviços web, PostgreSQL e Redis em cada ambiente.
 - As instâncias e volumes de PostgreSQL e Redis são separados por ambiente. Uma conversa criada em staging não aparece em produção.
 - Staging acompanha o último merge validado em `develop`. Para consultar o digest, a revisão e o deployment do último deploy automático, use o artefato `staging-deployment-metadata` do run bem-sucedido mais recente do evento `push` em `develop` no workflow **Container image**. PRs e pushes em `master` não geram esse artefato de staging.
-- O ambiente de produção foi criado a partir da configuração de staging. `APP_ORIGIN` e um `SESSION_SECRET` exclusivo já foram definidos. O login Google está desativado nesse ambiente até existir um cliente OAuth próprio de produção. `OPENAI_API_KEY` ainda precisa ser configurada para habilitar o tutor.
+- A [release v0.1.0](https://github.com/eduardonunesfvm/english-practice/releases/tag/v0.1.0) foi publicada diretamente no Railway com o digest validado em staging. A API confirmou a configuração do login Google e do tutor em produção. A etapa automática de troca da imagem continua pendente por uma rejeição de autorização da Railway.
 - O domínio gerado de produção é `https://web-production-ef864f51.up.railway.app`.
 
 ## Caminho de CI/CD
@@ -29,11 +29,11 @@ No GitHub, os environments `staging` e `production` precisam ter estas variables
 - `RAILWAY_ENVIRONMENT_ID`
 - `RAILWAY_SERVICE_ID`
 
-O environment `production` está restrito ao branch `master`. O secret `RAILWAY_TOKEN` existe em `staging`; ainda falta criar um Project Access Token para `production` e adicioná-lo como secret no GitHub Environment `production`. Nunca copie um token para Git, workflow, issue ou comentário.
+O environment `production` está restrito ao branch `master`. Os dois environments do GitHub têm o secret `RAILWAY_TOKEN`. A presença do secret não garante autorização para trocar a imagem no Railway. Enquanto a troca automática em produção estiver bloqueada, siga o PR de release e aplique diretamente no serviço web de produção o digest do artefato homologado. Registre o deploy e seu resultado na release. Nunca copie um token para Git, workflow, issue ou comentário.
 
 No serviço web de cada ambiente, use PostgreSQL, Redis e `SESSION_SECRET` próprios. Configure `NODE_ENV=production`, `PORT=8080`, `TRUST_PROXY` conforme a topologia Railway e `APP_ORIGIN` com o domínio daquele ambiente. Em produção, configure `OPENAI_API_KEY` se o tutor deve responder. Para login Google de produção, crie um cliente OAuth separado e configure `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` juntos. Autorize exatamente `https://web-production-ef864f51.up.railway.app/api/auth/google/callback` no Google Cloud Console. O cliente de staging não deve ser reutilizado em produção.
 
-Não libere a primeira versão de produção aos usuários até que o token de deployment e os segredos funcionais estejam configurados, os checks de PR estejam aprovados e o smoke check seja concluído.
+Antes de liberar uma versão em produção, confirme os segredos funcionais exigidos, os checks do PR e as verificações rápidas após o deploy.
 
 ## Ensaio de rollback realizado em staging
 

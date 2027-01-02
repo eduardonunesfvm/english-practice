@@ -1,4 +1,4 @@
-# Instruções para agentes
+﻿# Instruções para agentes
 
 ## Contexto do produto
 
@@ -62,6 +62,14 @@ Este projeto é um protótipo open source de prática de inglês por conversas g
 - Não escolha silenciosamente o nome comercial ou a licença.
 - Não declare verificações que não foram executadas. Adicione testes ou execute testes manualmente somente quando a pessoa usuária solicitar. O CI executa automaticamente as verificações configuradas para cada etapa.
 - Use Conventional Commits em inglês.
+
+## Registro de decisões e manutenção da documentação
+
+- Registre no [histórico de decisões](docs/decisoes.md) cada decisão de produto, arquitetura, dados, segurança, interface ou operação que afete o projeto. Faça o registro no mesmo PR da mudança ou em um PR de documentação se a decisão ainda estiver em planejamento.
+- Registre data, status, contexto, decisão, motivo, alternativas avaliadas, consequências e referências ao PR, issue ou OpenSpec. Distinga proposta, decisão aceita e decisão substituída. Ao mudar uma decisão, preserve o histórico e vincule a decisão nova à anterior. Nunca registre segredos ou dados pessoais.
+- Revise o [system design](docs/system-design.md) em toda entrega. Se a mudança afetar componentes, integrações, fluxos de dados, autenticação, segurança, infraestrutura ou deploy, atualize o texto e os diagramas no mesmo PR. O Markdown versionado é a fonte de referência para exportações em PDF.
+- Revise e atualize os documentos afetados na mesma entrega. Use README para instalação, comandos e comportamento, PRODUCT.md para escopo e decisões de produto, DESIGN.md para direção visual, OpenSpec para requisitos e critérios de aceite e os runbooks para procedimentos de operação. Mantenha o estado implementado separado do que está em planejamento.
+- Inclua na descrição do PR os links para as decisões e os documentos atualizados. Se não houver impacto no system design ou em outra documentação, declare isso brevemente. A revisão do PR deve conferir se código, decisões e documentação descrevem o mesmo estado.
 
 ## Branches, CI/CD e releases
 

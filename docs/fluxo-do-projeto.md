@@ -28,7 +28,7 @@ Quando a mudança alterar comportamento ou arquitetura de forma relevante, use o
 
 ## 2. Implementar
 
-Crie `feature/<nome>` ou `fix/<nome>` a partir do `develop` atualizado. Mantenha o PR focado em uma mudança e use Conventional Commits em inglês, como `feat(auth): add email verification`. Atualize as especificações e a documentação quando o comportamento ou os comandos mudarem.
+Crie `feature/<nome>` ou `fix/<nome>` a partir do `develop` atualizado. Mantenha o PR focado em uma mudança e use Conventional Commits em inglês, como `feat(auth): add email verification`. Registre as decisões no [histórico](decisoes.md), revise o [system design](system-design.md) e atualize os documentos afetados no mesmo PR.
 
 Use o README para preparar o ambiente local. O caminho usual é instalar com `npm ci`, subir PostgreSQL e Redis com `docker compose up -d` e iniciar a aplicação com `npm run dev`. Use credenciais e dados de desenvolvimento.
 

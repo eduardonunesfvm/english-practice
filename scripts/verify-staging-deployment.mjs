@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const repository = process.env.GITHUB_REPOSITORY;
 const sourceRevision = process.env.SOURCE_REVISION;
+const githubCliTimeoutMs = 15 * 1000;
 
 if (!repository || !sourceRevision) {
   throw new Error('GITHUB_REPOSITORY and SOURCE_REVISION are required');
@@ -18,44 +19,70 @@ function runGitHubCli(args, failureMessage) {
     return execFileSync('gh', args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: githubCliTimeoutMs,
     });
   } catch {
     throw new Error(failureMessage);
   }
 }
 
-const runsJson = runGitHubCli(
-  [
-    'run', 'list',
-    '--repo', repository,
-    '--workflow', 'container.yml',
-    '--branch', 'develop',
-    '--commit', sourceRevision,
-    '--event', 'push',
-    '--limit', '100',
-    '--json', 'databaseId,status,conclusion,createdAt,headSha',
-  ],
-  'Could not find the staging workflow run for this source commit',
-);
+const stagingRunArgs = [
+  'run', 'list',
+  '--repo', repository,
+  '--workflow', 'container.yml',
+  '--branch', 'develop',
+  '--commit', sourceRevision,
+  '--event', 'push',
+  '--limit', '100',
+  '--json', 'databaseId,status,conclusion,createdAt,headSha',
+];
+const pendingStatuses = new Set(['queued', 'in_progress', 'waiting', 'requested', 'pending']);
+const maxWaitMs = 5 * 60 * 1000;
+const pollIntervalMs = 5 * 1000;
+const deadline = Date.now() + maxWaitMs;
+let latestRun;
+let announcedWait = false;
 
-let runs;
-try {
-  runs = JSON.parse(runsJson);
-} catch {
-  throw new Error('GitHub returned invalid workflow run data');
-}
+while (!latestRun) {
+  const runsJson = runGitHubCli(
+    stagingRunArgs,
+    'Could not read the staging workflow run for this source commit',
+  );
 
-const latestRun = Array.isArray(runs)
-  ? runs.sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt)).at(-1)
-  : undefined;
+  let runs;
+  try {
+    runs = JSON.parse(runsJson);
+  } catch {
+    throw new Error('GitHub returned invalid workflow run data');
+  }
 
-if (!latestRun) throw new Error('No staging workflow run exists for this release source');
-if (
-  latestRun.headSha !== sourceRevision ||
-  latestRun.status !== 'completed' ||
-  latestRun.conclusion !== 'success'
-) {
-  throw new Error('The latest staging workflow for this source commit did not complete successfully');
+  const candidateRun = Array.isArray(runs)
+    ? runs.sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt)).at(-1)
+    : undefined;
+
+  if (candidateRun && candidateRun.headSha !== sourceRevision) {
+    throw new Error('The staging workflow run does not match this release source');
+  }
+  if (candidateRun?.status === 'completed') {
+    if (candidateRun.conclusion !== 'success') {
+      throw new Error('The latest staging workflow for this source commit did not complete successfully');
+    }
+    latestRun = candidateRun;
+    break;
+  }
+  if (candidateRun && !pendingStatuses.has(candidateRun.status)) {
+    throw new Error(`The latest staging workflow has unexpected status: ${candidateRun.status}`);
+  }
+  if (Date.now() >= deadline) {
+    throw new Error(candidateRun
+      ? 'Timed out waiting for the staging workflow to complete successfully'
+      : 'No staging workflow run appeared for this release source');
+  }
+  if (!announcedWait) {
+    console.log('Waiting for the staging workflow to finish before checking its deployment artifact.');
+    announcedWait = true;
+  }
+  await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
 }
 
 const tempDir = await mkdtemp(path.join(os.tmpdir(), 'staging-deployment-'));

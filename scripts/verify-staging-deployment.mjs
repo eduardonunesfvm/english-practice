@@ -31,6 +31,7 @@ const runsJson = runGitHubCli(
     '--workflow', 'container.yml',
     '--branch', 'develop',
     '--commit', sourceRevision,
+    '--event', 'push',
     '--limit', '100',
     '--json', 'databaseId,status,conclusion,createdAt,headSha',
   ],
@@ -84,7 +85,7 @@ try {
     !metadata.image_ref.startsWith(imagePrefix) ||
     !/^sha256:[a-f0-9]{64}$/.test(imageDigest) ||
     typeof metadata.deployment_id !== 'string' ||
-    metadata.deployment_id.length === 0
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(metadata.deployment_id)
   ) {
     throw new Error('The staging deployment metadata does not match this release source or digest');
   }

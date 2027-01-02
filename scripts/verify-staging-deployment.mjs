@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const repository = process.env.GITHUB_REPOSITORY;
 const sourceRevision = process.env.SOURCE_REVISION;
+const githubCliTimeoutMs = 15 * 1000;
 
 if (!repository || !sourceRevision) {
   throw new Error('GITHUB_REPOSITORY and SOURCE_REVISION are required');
@@ -18,6 +19,7 @@ function runGitHubCli(args, failureMessage) {
     return execFileSync('gh', args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: githubCliTimeoutMs,
     });
   } catch {
     throw new Error(failureMessage);

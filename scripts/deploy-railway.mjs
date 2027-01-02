@@ -96,7 +96,10 @@ const deploymentData = await railwayRequest(
 );
 const deploymentId = deploymentData.serviceInstanceDeployV2;
 
-if (typeof deploymentId !== 'string' || deploymentId.length === 0) {
+if (
+  typeof deploymentId !== 'string' ||
+  !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(deploymentId)
+) {
   throw new Error(`Railway did not return a ${DEPLOY_ENVIRONMENT} deployment ID`);
 }
 

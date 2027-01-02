@@ -1,4 +1,4 @@
-﻿# Fluxo do projeto
+# Fluxo do projeto
 
 O fluxo vale para features e correções planejadas. O [AGENTS.md](../AGENTS.md) reúne as regras do repositório e o [runbook do Railway](railway-deploy-rollback.md) detalha deploy e rollback.
 
@@ -38,7 +38,7 @@ Use o README para preparar o ambiente local. O caminho usual é instalar com `np
 
 Antes de abrir o PR, rode `npm run lint` e `npm run build` para mudanças de código. O build inclui a compilação TypeScript. Quando a pessoa usuária solicitar testes, registre os cenários cobertos, os comandos executados e os resultados. Separe verificações feitas das que ainda precisam ser cobertas em staging.
 
-Abra um PR para `develop` com objetivo, escopo, critérios de aceite, validações realizadas e instruções de homologação. O CI roda build e lint, scan de segredos com Gitleaks, revisão de dependências e validação do container. Registre a revisão de agente no PR com o SHA revisado e renove a revisão quando o código mudar.
+Abra um PR para `develop` com objetivo, escopo, critérios de aceite, validações realizadas e instruções de homologação. O CI roda build e lint, scan de segredos com Gitleaks, revisão de dependências e validação do container. Encaminhe o link, o SHA e os critérios de aceite à sessão de revisão. Ela analisa o diff em modo de leitura. A sessão de implementação trata os achados, solicita nova revisão se houver mudanças relevantes e registra no PR o SHA revisado e o resultado.
 
 **Avance quando** os checks obrigatórios estiverem verdes no SHA atual e os achados da revisão estiverem resolvidos. Use **Squash and merge** e exclua a branch de trabalho após o merge.
 

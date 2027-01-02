@@ -6,7 +6,7 @@ Este runbook descreve o caminho de uma mudança até staging e produção e como
 
 - O projeto Railway `english-practice` tem ambientes `staging` e `production`, com serviços web, PostgreSQL e Redis em cada ambiente.
 - As instâncias e volumes de PostgreSQL e Redis são separados por ambiente. Uma conversa criada em staging não aparece em produção.
-- Staging acompanha o último merge validado em `develop`. Para consultar o digest, a revisão e o deployment correntes, use o artefato `staging-deployment-metadata` do run bem-sucedido mais recente do workflow **Container image**; esses valores mudam a cada deploy.
+- Staging acompanha o último merge validado em `develop`. Para consultar o digest, a revisão e o deployment do último deploy automático, use o artefato `staging-deployment-metadata` do run bem-sucedido mais recente do evento `push` em `develop` no workflow **Container image**. PRs e pushes em `master` não geram esse artefato de staging.
 - O ambiente de produção foi criado a partir da configuração de staging. `APP_ORIGIN` e um `SESSION_SECRET` exclusivo já foram definidos. O login Google está desativado nesse ambiente até existir um cliente OAuth próprio de produção. `OPENAI_API_KEY` ainda precisa ser configurada para habilitar o tutor.
 - O domínio gerado de produção é `https://web-production-ef864f51.up.railway.app`.
 
@@ -44,7 +44,7 @@ O rollback de aplicação é uma nova implantação do digest anterior. Assim, a
 - Ao final do ensaio, em 2027-01-01, staging foi restaurado ao digest `sha256:72a3bd45ff79dba493ca1a626d53398c75d7a3486e8bafb8079944bc6e910666`, revisão `07255ded537538fe8f28dc8d4d27a70618bdaf58`, deployment `0bd0b2fd-5c51-43e8-9a19-bb3659c77b3d`. Esse é um registro histórico do ensaio; consulte o artefato do run mais recente para o estado corrente.
 - A API respondeu `200` na revisão esperada e a opção de login Google continuou visível após o retorno.
 
-Para repetir o ensaio, abra Deployments do serviço web no ambiente `staging` e use **Redeploy** sobre a implantação anterior saudável. O botão **Rollback** do Railway pode restaurar também variáveis customizadas; compare-as com a configuração atual antes de usá-lo. Não remova nem restaure PostgreSQL ou Redis durante um rollback normal da aplicação.
+Para repetir o ensaio, abra Deployments do serviço web no ambiente `staging` e use **Redeploy** sobre a implantação anterior saudável. O botão **Rollback** do Railway pode restaurar também variáveis customizadas; compare-as com a configuração atual antes de usá-lo. Não remova nem restaure PostgreSQL ou Redis durante um rollback normal da aplicação. Um rollback manual não atualiza o artefato do GitHub Actions: registre o digest, revisão e deployment restaurados no histórico de releases e trate esse registro como estado corrente até o próximo deploy automático de staging.
 
 ## Verificações de staging e produção
 

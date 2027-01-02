@@ -123,6 +123,13 @@ for (let attempt = 1; attempt <= 60; attempt += 1) {
         console.log(`Railway deployment ID: ${deploymentId}`);
         console.log(`Railway environment: ${RAILWAY_ENVIRONMENT_ID}`);
         console.log(`Railway project: ${RAILWAY_PROJECT_ID}`);
+        if (process.env.GITHUB_OUTPUT) {
+          await appendFile(
+            process.env.GITHUB_OUTPUT,
+            `deployment_id=${deploymentId}\nimage_ref=${IMAGE_REF}\nsource_revision=${SOURCE_REVISION}\n`,
+            'utf8',
+          );
+        }
         if (process.env.GITHUB_STEP_SUMMARY) {
           await appendFile(
             process.env.GITHUB_STEP_SUMMARY,

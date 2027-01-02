@@ -19,6 +19,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -37,6 +38,13 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Require successful staging for a release PR
+        if: github.base_ref == 'master' && github.head_ref == 'develop'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/verify-staging-deployment.mjs
+
   publish:
     name: Publish or promote container
     if: github.event_name == 'push'
@@ -45,6 +53,7 @@ jobs:
       digest: ${{ steps.resolve.outputs.digest }}
       source_revision: ${{ steps.resolve.outputs.source_revision }}
     permissions:
+      actions: read
       contents: read
       packages: write
     steps:
@@ -62,32 +71,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Find the staging image for a release merge
-        id: promote
+      - name: Read release source commit
+        id: release
         if: github.ref == 'refs/heads/master'
         shell: bash
-        env:
-          IMAGE_REPOSITORY: ghcr.io/${{ github.repository }}
         run: |
           set -euo pipefail
-          if ! source_revision="$(git rev-parse --verify "${GITHUB_SHA}^2" 2>/dev/null)"; then
-            exit 0
+          if source_revision="$(git rev-parse --verify "${GITHUB_SHA}^2" 2>/dev/null)"; then
+            echo "source_revision=${source_revision}" >> "$GITHUB_OUTPUT"
           fi
 
-          image_tag="${IMAGE_REPOSITORY}:sha-${source_revision}"
-          if ! docker pull "$image_tag"; then
-            echo "::error::The release merge has no published staging image for ${source_revision}; refusing to rebuild the release artifact."
-            exit 1
-          fi
-
-          image_ref="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image_tag")"
-          if [[ "$image_ref" != *@sha256:* ]]; then
-            echo '::error::GHCR did not return an immutable image digest for the staging image.'
-            exit 1
-          fi
-
-          echo "image_ref=${image_ref}" >> "$GITHUB_OUTPUT"
-          echo "source_revision=${source_revision}" >> "$GITHUB_OUTPUT"
+      - name: Require successful staging deployment metadata
+        id: promote
+        if: steps.release.outputs.source_revision != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REVISION: ${{ steps.release.outputs.source_revision }}
+        run: node scripts/verify-staging-deployment.mjs
 
       - name: Build and publish image
         id: build
@@ -132,12 +132,18 @@ jobs:
         env:
           IMAGE_DIGEST: ${{ steps.resolve.outputs.digest }}
           SOURCE_REVISION: ${{ steps.resolve.outputs.source_revision }}
+          STAGING_RUN_ID: ${{ steps.promote.outputs.staging_run_id }}
+          STAGING_DEPLOYMENT_ID: ${{ steps.promote.outputs.staging_deployment_id }}
         run: |
           {
             echo '### Published or promoted container image'
             echo
             echo "Source commit: `$SOURCE_REVISION`"
             echo "Deploy by digest: `ghcr.io/${GITHUB_REPOSITORY}@${IMAGE_DIGEST}`"
+            if [[ -n "$STAGING_RUN_ID" ]]; then
+              echo "Validated staging run: `$STAGING_RUN_ID`"
+              echo "Staging deployment: `$STAGING_DEPLOYMENT_ID`"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-staging:
@@ -164,6 +170,7 @@ jobs:
         run: docker pull "$IMAGE_REF"
 
       - name: Deploy and verify staging readiness
+        id: deploy
         env:
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
           DEPLOY_ENVIRONMENT: staging
@@ -174,6 +181,33 @@ jobs:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           SOURCE_REVISION: ${{ needs.publish.outputs.source_revision }}
         run: node scripts/deploy-railway.mjs
+
+      - name: Write verified staging deployment metadata
+        shell: bash
+        env:
+          DEPLOYMENT_ID: ${{ steps.deploy.outputs.deployment_id }}
+          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+          SOURCE_REVISION: ${{ needs.publish.outputs.source_revision }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEPLOYMENT_ID" || ! "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo '::error::Staging deployment metadata is incomplete.'
+            exit 1
+          fi
+          jq -n \
+            --arg source_revision "$SOURCE_REVISION" \
+            --arg image_ref "ghcr.io/${GITHUB_REPOSITORY}@${IMAGE_DIGEST}" \
+            --arg deployment_id "$DEPLOYMENT_ID" \
+            '{source_revision: $source_revision, image_ref: $image_ref, deployment_id: $deployment_id}' \
+            > "$RUNNER_TEMP/staging-deployment.json"
+
+      - name: Keep staging deployment metadata
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-deployment-metadata
+          path: ${{ runner.temp }}/staging-deployment.json
+          if-no-files-found: error
+          retention-days: 90
 
   deploy-production:
     name: Deploy production by digest
